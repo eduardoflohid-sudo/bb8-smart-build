@@ -1,0 +1,236 @@
+# BB-8 → AI Helper Robot: Step-by-Step Build Guide
+
+**Robot:** Sphero BB-8 (the app-enabled droid from "How the BB-8 Sphero Toy Works")
+**New skill:** **"Find My Stuff + Read It To Me"**: an everyday helper.
+
+- Say *"BB-8, find my keys"*. BB-8 beeps, spins in place, and takes 8 photos (one every 45°). The AI checks each photo, then BB-8 turns toward the keys, rolls a little closer, and tells you where they are.
+- Say *"BB-8, what does this say?"* or *"BB-8, is this expired?"* while you hold something up (a medicine label, a letter, a food package). It looks and answers out loud.
+
+Why this skill: losing keys, glasses, the TV remote or your phone, and squinting at small print, happen to almost everyone every day. Both jobs only need what BB-8 can already do (roll and spin) plus eyes, ears and a voice.
+
+---
+
+## 0. The key design decision (read this first)
+
+> **v2:** see [ENGINEERING_REVIEW.md](ENGINEERING_REVIEW.md) for the full reasoning. In short: weight low in the ball is cheap (it makes BB-8 *more* stable), weight in the head is expensive (only magnets hold it on), and no wires can cross the spinning shell. So **measure how much the head can carry first (section 2½)**, then pick:
+> - **Plan A** (this guide): everything in the head, heavy parts at the very bottom. Ball stays sealed.
+> - **Plan A+**: Plan A plus stronger magnets inside the head.
+> - **Plan B**: battery, speaker and a wireless power transmitter go low in the ball, and power is beamed up through the shell. The head drops to about 8 g. Only if the coin test says you need it.
+
+**Plan A: leave the ball alone. Put the new parts in the head, low and centered.**
+
+| Fact about the Sphero BB-8 | What it means for you |
+|---|---|
+| The ball's white shell is opaque and it **rolls**. | A camera inside the ball would see only spinning plastic. The camera has to go in the head. |
+| The head has **no electronics**. It is a hollow dome held on by magnets through the shell. | There's room in the head, and nothing in there to break. |
+| The ball is **sealed** (two halves glued and welded at the seam). | Opening it risks cracking it and ruining the balance. You don't need to open it. |
+| The ball is already controllable over **Bluetooth LE**. | A computer can drive it with the free `spherov2` Python library. No rewiring needed. |
+
+So the plan has three parts:
+
+```
+ ┌───────────── HEAD (new) ─────────────┐        Wi-Fi        ┌──────── BRAIN (your Mac / Raspberry Pi) ────────┐
+ │ XIAO ESP32S3 Sense                   │  ◄──── photos ────  │ 1. Listens for "BB-8 ..." (Whisper, offline)    │
+ │  • camera (sees)                     │  ◄──── audio  ────  │ 2. Sends photos + question to Claude (AI)       │
+ │  • microphone (hears)                │  ──── voice/beeps ► │ 3. Speaks the answer back through BB-8          │
+ │  • tiny speaker (sound effects)      │                     │ 4. Drives the ball over Bluetooth (spherov2)    │
+ │  • small LiPo battery                │                     └────────────────────────────────────────────────┘
+ └──────────────────────────────────────┘                                   │ Bluetooth LE
+                                                         ┌───────── BALL (stock, unmodified) ─────────┐
+                                                         │ motors · battery · IMU · LEDs · magnet mast │
+                                                         └────────────────────────────────────────────┘
+```
+
+> A note on "microphone for sound effects": a **microphone hears** and a **speaker plays** sound. This build has both: the mic for voice commands, the speaker for BB-8 beeps and spoken answers.
+
+---
+
+## 1. What's inside the Sphero BB-8 (diagnosis)
+
+You'll see all of this through the clear-ish seam and in teardown videos. You don't need to take any of it apart.
+
+**Inside the ball (the "drive cart"):**
+1. **Two small DC gear motors with rubber wheels.** They ride on the inside of the shell like a hamster in a ball, and that's what makes it roll.
+2. **Main circuit board.** An ARM microcontroller runs the balance and drive, a Bluetooth LE radio talks to your phone, and an IMU (gyroscope + accelerometer) keeps it upright and knows which way it's heading.
+3. **Li-ion battery** (single cell, 3.7 V).
+4. **Inductive charging coil** at the bottom. That's why it charges sitting on its stand with no plug.
+5. **LEDs**: an RGB light and a blue "tail" light used to aim it.
+6. **Magnet mast**: a spring-loaded arm on top of the cart with magnets that press up against the shell.
+
+**Inside the head:**
+- Magnets that grab the mast's magnets through the shell, plus small felt pads or rollers so it slides smoothly.
+- Nothing else. It's a hollow plastic dome with the antenna, lens and detail pieces glued on.
+
+**What this tells us:**
+- The head always sits on top and faces the **direction BB-8 drives**. That makes it the perfect place for a forward-looking camera.
+- The head is held on only by magnets. **Weight is your enemy**, and so is height: the higher a part sits in the head, the easier the head tips. Your real weight limit comes from the coin test below.
+
+---
+
+## 2. Shopping list (about $35–45)
+
+| Part | Why | Approx. |
+|---|---|---|
+| **Seeed Studio XIAO ESP32S3 Sense** | Thumb-sized board (21 × 17.5 mm) with a **camera AND a digital microphone built in**, plus Wi-Fi | $14 |
+| **MAX98357A I2S amplifier** (mini breakout) | Drives the speaker | $6 |
+| **Micro speaker, 8 Ω, 0.5–1 W, 15–20 mm** | Beeps and voice | $3 |
+| **3.7 V LiPo battery, 150–300 mAh** (with JST 1.25 or bare leads, **with protection circuit**) | Powers the head | $6 |
+| **Tiny slide switch** | On/off for the head | $1 |
+| 30 AWG silicone wire, Kapton tape, a small piece of double-sided foam tape | Wiring and mounting | $5 |
+
+**Tools:** soldering iron, flush cutters, a hobby knife, a **mini drill or pin vise with a 2–3 mm bit**, plastic pry tools (guitar picks work), a hot-glue gun (low-temp), a USB-C cable, a small kitchen scale.
+
+**Computer side:** a Mac (yours works) or a Raspberry Pi 4/5 with Bluetooth, on the same Wi-Fi as the robot.
+
+---
+
+## 2½. Phase 0: the coin test (do this before buying anything)
+
+1. Take the head off and weigh it on a kitchen scale (0.1 g resolution). Write it down.
+2. Open the head (section 3), or tape inside the bottom rim if it won't open yet.
+3. Tape coins **inside, low and centered** over the magnets. A US nickel is 5.0 g, a penny 2.5 g.
+4. Drive with the Sphero app: full speed straight, hard stop, tight circles, over a rug edge.
+5. Add 2.5 g at a time until the head comes off. The last weight that stayed on is your **payload**.
+
+| Payload | Build |
+|---|---|
+| **22 g or more** | **Plan A** (this guide, about 14 g added) |
+| **12–22 g** | **Plan A+**: also glue stronger N52 disc magnets in place of, or on top of, the head magnets, same N/S direction. Re-test. |
+| **Under 12 g** | **Plan B**: see ENGINEERING_REVIEW.md. Needs opening the sealed ball. |
+
+---
+
+## 3. Step-by-step: opening the head
+
+1. **Take the head off.** Just pull it off the ball, since it's only magnets. Put the ball on its charger.
+2. **Look for the seam.** Most Sphero BB-8 heads have a seam between the dome and the bottom ring that holds the magnets and pads. Shine a flashlight inside through any gaps first.
+3. **Warm it up.** A hair dryer on low for 30–60 seconds softens the glue. Don't melt the plastic.
+4. **Pry gently.** Work a guitar pick or plastic pry tool around the seam a little at a time. **Don't use a metal screwdriver**, because it gouges the paint.
+5. **If there's no seam** (some units are one piece): carefully cut a **trap door** in the flat bottom between the magnets with a hobby knife. Make shallow scoring passes and go slowly. Later you'll close it with tape or hot glue.
+6. **Don't touch or move the magnets.** Their positions make the head line up and stay on. If one comes loose, mark its orientation (N/S) with a marker **before** you glue it back.
+
+---
+
+## 4. Step-by-step: fitting the camera and microphone
+
+1. **Pick the camera spot.** The best place is BB-8's big black "eye" lens on the front of the dome. Many units have a removable or snap-in lens piece. If yours does, pop it out. If not, **drill a 3 mm hole** dead-center in the big eye (start with 1 mm, then step up).
+2. **Test-fit the XIAO.** The camera module plugs into the Sense expansion board on a small ribbon. You can unclip the camera and route it on its ribbon so only the lens sits behind the hole.
+3. **Microphone hole.** The XIAO Sense mic is on the expansion board. Drill a **1 mm hole** in a hidden spot right over it (under the dome's rim or next to a detail piece). Sound has to get in.
+4. **Mount it.** Use double-sided foam tape (not hot glue directly on the board). Make sure the lens is centered and level. Run step 9's test photo before you close anything.
+
+---
+
+## 5. Step-by-step: wiring the speaker and battery
+
+Wiring (XIAO pin → part):
+
+| XIAO ESP32S3 | MAX98357A |
+|---|---|
+| **3V3** | VIN |
+| **GND** | GND |
+| **D1 (GPIO2)** | BCLK |
+| **D2 (GPIO3)** | LRC |
+| **D3 (GPIO4)** | DIN |
+| — | GAIN: leave unconnected (9 dB) |
+| — | SD: leave unconnected (on) |
+
+- Speaker **+ / −** → amplifier **+ / −** output terminals.
+- **Battery:** solder the LiPo **+** through the slide switch to the XIAO's **BAT+ pad** (underneath the board), and **−** to **BAT−**. The XIAO charges the battery whenever USB-C is plugged in. **Double-check polarity. Reversed LiPo = dead board.**
+- **Battery position (important):** lay it **flat on the floor of the head, centered right over the magnets**. It's the heaviest part, and low and centered is what keeps the head from tipping. Stand the XIAO board up in front of it, behind the eye. Put the amplifier against a side wall, low.
+- **Speaker position:** facing down or sideways at a small slot or gap in the head. Drill a few 1.5 mm holes in a grid behind it if it's muffled.
+- Cover any bare joints with Kapton tape. Keep wires short.
+
+**Weight and balance check:**
+- Weigh the head again. Added weight must stay **at least 30% under your coin-test payload**. If not, use a smaller battery (150 mAh) or go to Plan A+.
+- Balance the head on a pencil tip at the magnet center. It should sit level. If it leans, move the battery toward the high side.
+- **Heat:** after 20 minutes of camera use, the head should only feel warm. If it's hot, enlarge the mic and speaker holes under the rim (they double as vents).
+
+---
+
+## 6. Software on the head (the firmware)
+
+File: [head_firmware/head_firmware.ino](head_firmware/head_firmware.ino)
+
+1. Install **Arduino IDE 2**.
+2. *Settings → Additional boards URL*: `https://espressif.github.io/arduino-esp32/package_esp32_index.json`, then in the Boards Manager install **esp32 by Espressif (version 3.x)**.
+3. Board: **XIAO_ESP32S3**. Tools → **PSRAM: "OPI PSRAM"** (required for the camera).
+4. Open the sketch and type your Wi-Fi name and password at the top.
+5. Upload. Open Serial Monitor (115200). It prints the head's IP address, e.g. `192.168.1.57`.
+
+What the head can do now (open these in a browser to test):
+- `http://<ip>/capture` → a photo from BB-8's eye
+- `http://<ip>/beep?type=happy` → a BB-8 style chirp (`happy`, `sad`, `alert`, `thinking`)
+- `/record?sec=3` → records 3 seconds from the mic
+- `/play` (POST a WAV file) → plays speech through the speaker
+
+---
+
+## 7. Software on your computer (the "brain")
+
+File: [brain/bb8_brain.py](brain/bb8_brain.py)
+
+```bash
+python3 -m venv bb8env
+```
+```bash
+source bb8env/bin/activate
+```
+```bash
+pip install spherov2 bleak anthropic faster-whisper requests
+```
+
+**AI access (Claude):** sign in with `ant auth login` (a Claude Console account, separate from claude.ai), or set `ANTHROPIC_API_KEY`. Each "find my keys" costs about 1–2 cents.
+
+Edit the top of `bb8_brain.py` with the head's IP, then:
+
+```bash
+python bb8_brain.py
+```
+
+Wake BB-8 by taking it off the charger and shaking it gently. The script finds it over Bluetooth, chirps, and starts listening. **Close the Star Wars / Sphero app first**, because only one device can connect to BB-8 at a time.
+
+---
+
+## 8. How it works (so you can change it)
+
+1. The brain asks the head for 3-second audio clips, in a loop.
+2. **Whisper** turns each clip into text on your computer.
+3. If the text starts with "BB-8" (or "bee bee eight", "b b 8"), it's a command:
+   - **"find my ___"** → BB-8 chirps `thinking`, spins 45° at a time, and takes 8 photos. All 8 go to **Claude** with "which photo shows the ___?". BB-8 turns to that heading, rolls forward about half a meter, chirps `happy`, and says where it is (e.g. *"Your keys are on the couch, next to the blue pillow."*). If they aren't found, it chirps `sad`.
+   - **anything else** → takes 1 photo and asks Claude your question about it, then speaks the answer.
+4. Speech is made with the Mac's built-in `say` voice (16 kHz WAV) and played through BB-8's speaker.
+
+---
+
+## 9. Testing order (do it in this order)
+
+1. **Head on USB only, open on the bench**: `/capture` photo looks right? `/beep` audible? Then fix focus, angle and speaker holes **before** closing.
+2. **Close the head**, run on battery: still connects to Wi-Fi?
+3. **Ball only**: run `python -c "from spherov2 import scanner; print(scanner.find_BB8())"` to confirm Bluetooth works.
+4. **Full system on the floor**: "BB-8, what do you see?" first, then "BB-8, find my keys".
+5. **Balance test**: repeat the coin-test drives (hard turns, stops, rug edge) with the finished head. If it falls off, it's too heavy or off-center: re-center the battery, go lighter, or move to Plan A+.
+
+---
+
+## 10. Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| Camera init failed | PSRAM must be "OPI PSRAM"; reseat the camera ribbon |
+| Photos dark or blurry | Clean the lens hole; better room light; the camera needs to be flush against the hole |
+| BB-8 not found | Close the Sphero app on your phone; take BB-8 off the charger; move closer; on Mac allow Bluetooth for Terminal in System Settings → Privacy |
+| Wake word misses | Speak louder/closer, or make the mic hole bigger (1.5 mm); try `WHISPER_MODEL = "small"` |
+| Head falls off | Re-run the coin test math: smaller battery, battery lower and centered, shorter wires, or Plan A+ magnets |
+| Head dies quickly | The camera and Wi-Fi draw ~150–250 mA, so expect 1–2 h from 300 mAh. Recharge over USB-C |
+
+## 11. Safety
+
+- **LiPo batteries**: never puncture, short or over-bend them. Charge only while you're around. If one swells, stop using it.
+- Unplug the battery before soldering.
+- The camera sends photos to the AI service only when you give a command. It doesn't stream all the time. Still, tell people in your home it has a camera.
+
+## 12. Ideas for later
+
+- **Morning check**: "BB-8, did I forget anything?" (a photo of the doorway table with your usual items).
+- **Pet watch**: snap a photo every 10 minutes and say if the dog bowl is empty.
+- **Medication reminder**: at 8 am it chirps, rolls toward you and asks you to show the pill bottle.

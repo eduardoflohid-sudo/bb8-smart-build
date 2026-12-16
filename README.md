@@ -10,4 +10,22 @@ An interactive 3D model of a Sphero BB-8 (model R001) turned into a smart, AI-po
 
 New parts: XIAO ESP32S3 Sense (camera + microphone + Wi-Fi), MAX98357A amplifier, micro speaker and a small LiPo. A computer runs the "brain": speech recognition, Claude for vision, and Bluetooth control of the stock ball.
 
-Built with [three.js](https://threejs.org). It's a single `index.html` with no build step.
+## What's in this repo
+
+| File | What it is |
+|---|---|
+| [`index.html`](index.html) | The interactive 3D model ([live page](https://eduardoflohid-sudo.github.io/bb8-smart-build/)) |
+| [`BB8_AI_BUILD_GUIDE.md`](BB8_AI_BUILD_GUIDE.md) | Step-by-step build guide: what's inside, coin test, opening the head, wiring, software, testing |
+| [`ENGINEERING_REVIEW.md`](ENGINEERING_REVIEW.md) | Why parts go where they go: mass, power, heat, Plan A / A+ / B, and risks |
+| [`head_firmware/head_firmware.ino`](head_firmware/head_firmware.ino) | Arduino code for the XIAO ESP32S3 Sense in the head: camera, mic, speaker, beeps |
+| [`brain/bb8_brain.py`](brain/bb8_brain.py) | Python "brain" for your computer: voice commands, Claude vision, Bluetooth driving |
+
+**Start with the build guide.** Do the coin test (section 2½) before ordering parts.
+
+> Don't commit your real Wi-Fi password. `head_firmware.ino` ships with placeholders: keep your edited copy out of git, or run `git update-index --skip-worktree head_firmware/head_firmware.ino` after filling it in.
+
+## Status
+
+The 3D model is done. The firmware and brain cover the voice features ("find my stuff", "read it to me") and haven't been tested on hardware yet. Follow-me and cute mode are next.
+
+Built with [three.js](https://threejs.org). The page is a single `index.html` with no build step.
