@@ -40,6 +40,11 @@ button:focus-visible{outline:3px solid var(--or);outline-offset:2px}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .side{display:flex;flex-direction:column;gap:14px}
 #info{background:var(--card);border-radius:18px;padding:18px 20px}
+#eyeBox{position:absolute;right:12px;top:66px;background:var(--card);border-radius:12px;padding:6px;width:204px}
+#eyeBox span{display:block;font:600 13px Inter,sans-serif;margin:0 2px 4px}
+#eye{display:block;width:192px;height:144px;border-radius:8px}
+#cap b{font-weight:600}
+@media(max-width:600px){#eyeBox{width:140px;top:auto;bottom:96px}#eye{width:128px;height:96px}#eyeBox span{font-size:13px}}
 .pill{display:inline-block;font:600 13px Inter,sans-serif;padding:2px 10px;border-radius:999px;color:#fff;margin-bottom:8px}
 .pill.new{background:var(--new)}.pill.stock{background:var(--stock)}
 #info dl{margin:10px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:15px}
@@ -86,6 +91,7 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var
       <button id="p-A" aria-pressed="true">Plan A</button>
       <button id="p-B" aria-pressed="false">Plan B</button>
     </div>
+    <div id="eyeBox" hidden><span>BB-8's eye: what the brain sees</span><canvas id="eye" width="384" height="288"></canvas></div>
     <div id="tag"></div>
     <div id="cap">Loading the 3D model…</div>
   </div>
@@ -185,7 +191,7 @@ function bars(){const w=WT[plan],h=w.head.reduce((a,b)=>a+b[1],0),b=w.ball.reduc
 bars();
 
 const B=[
- {id:'follow',t:'Follow me',steps:['The camera sends about 5 frames a second to the brain.','A person detector finds you and draws a box around you.','Box left or right of center → turn toward you. Box small → roll closer. Box big → stop at about 1 m.','Lose you? Spin slowly and chirp until it sees you again.']},
+ {id:'follow',t:'Follow me',steps:['6 times a second the camera sends a small photo, and a person detector draws a box around you.','Box off to one side → turn part of the way toward you. Tiny offsets are ignored, so it doesn\'t wobble.','Box small → you\'re far, roll faster. Box about 0.55 of the photo tall → about 1 m away, stop.','Lost for 1 s → stop. After 3 s → turn 40° at a time to look. After 15 s → give up.','In the demo, click the floor to walk somewhere yourself.']},
  {id:'cute',t:'Be cute',steps:['Says hi with happy chirps when it sees a face.','Wiggles side to side, nods by rocking the ball, and lights its mood LED.','Gets "sleepy" after a while: slow sad chirp, rolls back to its charger area.','Random little moods, so it feels alive and isn\'t scripted.']},
  {id:'scan',t:'Find my stuff',steps:['"BB-8, find my keys."','Spins in place and takes 8 photos, one every 45°.','The AI picks the photo with your keys.','Turns that way, rolls closer, and says where they are.']},
  {id:'read',t:'Read it to me',steps:['"BB-8, what does this say?"','Tips back to look up at what you\'re holding.','The AI reads the label, letter or expiry date.','Says the answer out loud through its speaker.']}
@@ -310,13 +316,13 @@ part(new THREE.CylinderGeometry(0.8,0.8,0.28,32),glowO(0x2b2b30),'bspk',V(0,-1.1
 part(new THREE.SphereGeometry(0.12,12,10),M(0x66e0ff,{emissive:0x33ccff,emissiveIntensity:1.6}),'led',sEyeDir.clone().multiplyScalar(HR-0.45),V(1.6,1.6,1.4),headInner);
 
 // camera field of view cone
-const coneG=new THREE.ConeGeometry(3.2,9,32,1,true);coneG.translate(0,-4.5,0);
+const coneG=new THREE.ConeGeometry(5.8,9,32,1,true);coneG.translate(0,-4.5,0);
 const cone=new THREE.Mesh(coneG,new THREE.MeshBasicMaterial({color:0xe3641c,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));
 cone.position.copy(eyeDir.clone().multiplyScalar(HR));cone.rotation.x=-Math.PI/2+ -0.25;head.add(cone);
 
 // person for follow demo
 const person=new THREE.Group();
-const pm=M(0x3b2e24,{roughness:0.8});
+const pm=M(0x4f86c6,{roughness:0.7});
 const body=new THREE.Mesh(new THREE.CylinderGeometry(0.75,0.95,5.5,20),pm);body.position.y=3.2;person.add(body);
 const ph=new THREE.Mesh(new THREE.SphereGeometry(0.8,20,16),pm);ph.position.y=7;person.add(ph);
 person.visible=false;scene.add(person);
@@ -362,6 +368,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
   const r=renderer.domElement.getBoundingClientRect();
   mp.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
   ray.setFromCamera(mp,cam);
+  if(mode==='follow'){const h=ray.intersectObject(floor)[0];if(h){fs.tgt=V(h.point.x,0,h.point.z);fs.pause=0;fs.fast=false;fs.user=fs.t+6;}return;}
   const skip=xray>0.5?['shell','panels','headshell']:[];
   const hit=ray.intersectObjects(pickables.filter(m=>!skip.includes(m.userData.id)&&m.visible),false)[0];
   if(hit)select(hit.object.userData.id);
@@ -372,17 +379,97 @@ const capT={follow:['Camera sees you. Person found in the frame.','You\'re right
  cute:['Spots you: happy chirp!','Wiggle wiggle.','Little nod and a head tilt.','Mood light goes happy blue.'],
  scan:['"BB-8, find my keys." Thinking chirp.','Spinning: photo 3 of 8…','The AI checks all 8 photos.','Found them! Rolling closer: "Your keys are on the couch."'],
  read:['"BB-8, what does this say?"','Tilting back to look up at the label.','The AI reads the label…','Speaking the answer out loud.']};
-const DUR={follow:16,cute:7,scan:10,read:6};
+const DUR={follow:Infinity,cute:7,scan:10,read:6};
+const fBtn=document.querySelector('[data-b=follow]');
+function recenter(){const d=V(0,7.5,0).sub(ctl.target);ctl.target.add(d);cam.position.add(d);}
+function followStop(){eyeBox.hidden=true;fBtn.textContent='Play in 3D';person.visible=false;if(mode==='follow'){mode='idle';cap.textContent='Stopped. Play another behavior, or click a part.';}}
 $('#beh').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;
+  const was=mode;followStop();recenter();
+  if(b.dataset.b==='follow'&&was==='follow')return;
   mode=b.dataset.b;mt=0;setMode('out');ctl.autoRotate=false;
   robot.position.set(0,R,0);robot.rotation.y=0;person.visible=mode==='follow'||mode==='read';
   if(mode==='read')person.position.set(0,0,5.5);
+  if(mode==='follow'){followStart();fBtn.textContent='Stop';}
   view.scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'});});
+
+// ---------------- follow-me simulation: same rules as brain/bb8_brain.py ----------------
+// 10 scene units = "1 m". The robot only knows what the camera box tells it.
+const FM={U:10,TARGET:0.55,MAXV:70,GAIN:180,TURN:0.6,DB:0.08,FOV:33,HZ:6};
+const fs={};
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(600,600),new THREE.MeshBasicMaterial({visible:false}));
+floor.rotation.x=-Math.PI/2;scene.add(floor);
+const eyeBox=$('#eyeBox'),eye=$('#eye'),ex=eye.getContext('2d');
+const path=[[4,34,1],[16,46,2],[2,58,0],[-14,52,1.5],['behind'],[-22,36,2],[-4,24,2]];
+function followStart(){
+  Object.assign(fs,{yaw:0,v:0,vc:0,last:0,lastTurn:-1,nextSearch:0,searching:false,ctl:0,t:0,wp:0,pause:0,user:0,x:0,bh:0,seen:false,gave:false,state:'Starting'});
+  robot.position.set(0,R,0);robot.rotation.y=0;person.position.set(0,0,20);person.visible=true;eyeBox.hidden=false;nextWp();}
+function nextWp(){
+  const w=path[fs.wp++%path.length],f=robot.rotation.y,r=robot.position;
+  if(w[0]==='behind'){fs.tgt=V(r.x-Math.sin(f)*16+Math.cos(f)*5,0,r.z-Math.cos(f)*16-Math.sin(f)*5);fs.pause=1;fs.fast=true;}
+  else{fs.tgt=V(w[0],0,w[1]);fs.pause=w[2];fs.fast=false;}}
+function movePerson(dt){
+  const p=person.position,dx=fs.tgt.x-p.x,dz=fs.tgt.z-p.z,d=Math.hypot(dx,dz);
+  if(d>0.2){const s=Math.min(d,(fs.fast?12:3.5)*dt);p.x+=dx/d*s;p.z+=dz/d*s;person.rotation.y=Math.atan2(dx,dz);}
+  else if(fs.pause>0)fs.pause-=dt;
+  else if(fs.t>fs.user)nextWp();}
+function sense(){
+  const p=person.position,r=robot.position,dx=p.x-r.x,dz=p.z-r.z,dist=Math.hypot(dx,dz);
+  let b=Math.atan2(dx,dz)-robot.rotation.y;b=Math.atan2(Math.sin(b),Math.cos(b));
+  const deg=b*180/Math.PI;
+  return Math.abs(deg)<FM.FOV&&dist<70?{x:-deg/FM.FOV,bh:Math.min(1,FM.TARGET*FM.U/Math.max(dist,1)),b}:null;}
+function control(){
+  const s=sense();fs.seen=!!s;
+  if(s){
+    fs.x=s.x;fs.bh=s.bh;fs.last=fs.t;fs.gave=false;fs.searching=false;
+    const turning=Math.abs(s.x)>FM.DB;
+    if(turning&&fs.t-fs.lastTurn>0.25){fs.yaw+=FM.TURN*s.b;fs.lastTurn=fs.t;}
+    const err=FM.TARGET-s.bh;let v=err>0.05?Math.min(FM.MAXV,Math.max(0,FM.GAIN*err)):0;
+    if(Math.abs(s.x)>0.5)v*=0.4;
+    fs.vc=v;
+    fs.state=v>0?(turning?'Following: turning toward you':'Following: rolling closer'):(turning?'Close enough: just turning to face you':'About 1 m away: stopped');
+    return;}
+  const lost=fs.t-fs.last;
+  if(lost>1)fs.vc=0;
+  if(fs.gave){if(lost>17){fs.gave=false;fs.last=fs.t;fs.state='"BB-8, follow me!" Starting again';}return;}
+  if(lost>15){fs.gave=true;fs.state='Gave up: "I lost you." Sad chirp';}
+  else if(lost>3){if(fs.t>fs.nextSearch){fs.searching=true;fs.yaw+=40*Math.PI/180;fs.nextSearch=fs.t+1.2;}fs.state='Searching: turning 40° at a time, curious chirp';}
+  else fs.state=lost>1?'Lost you: stopped':'Lost you: slowing down';}
+function physics(dt){
+  let dy=fs.yaw-robot.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));
+  robot.rotation.y+=Math.sign(dy)*Math.min(Math.abs(dy),Math.PI*1.4*dt);
+  fs.v+=(fs.vc-fs.v)*Math.min(1,dt*4);
+  const step=fs.v/FM.MAXV*9*dt;
+  robot.position.x+=Math.sin(robot.rotation.y)*step;robot.position.z+=Math.cos(robot.rotation.y)*step;
+  shellG.rotation.x+=step/R;}
+function camFollow(dt){
+  const m=V((robot.position.x+person.position.x)/2,5,(robot.position.z+person.position.z)/2);
+  const d=m.sub(ctl.target).multiplyScalar(Math.min(1,dt*2));ctl.target.add(d);cam.position.add(d);
+  const gap=Math.hypot(robot.position.x-person.position.x,robot.position.z-person.position.z);
+  const want=Math.max(55,gap*2.2+30)/Math.min(1,cam.aspect*1.15);
+  const off=cam.position.clone().sub(ctl.target),len=off.length();
+  cam.position.copy(ctl.target).addScaledVector(off.normalize(),len+(want-len)*Math.min(1,dt*1.5));}
+function drawEye(){
+  const W=eye.width,H=eye.height,g=H*0.9;
+  ex.fillStyle='#1d2431';ex.fillRect(0,0,W,H);ex.fillStyle='#2c3546';ex.fillRect(0,H*0.6,W,H*0.4);
+  ex.fillStyle='rgba(255,255,255,.08)';ex.fillRect(W/2-FM.DB*W/2,0,FM.DB*W,H);
+  ex.strokeStyle='rgba(255,255,255,.4)';ex.lineWidth=2;ex.setLineDash([8,8]);ex.beginPath();ex.moveTo(W/2,0);ex.lineTo(W/2,H);ex.stroke();ex.setLineDash([]);
+  ex.strokeStyle='#e3641c';ex.lineWidth=6;ex.beginPath();ex.moveTo(W-8,g);ex.lineTo(W-8,g-FM.TARGET*H);ex.stroke();
+  ex.font='600 22px Inter,sans-serif';
+  if(fs.seen){
+    const bh=fs.bh*H,bw=bh*0.4,cx=(fs.x+1)/2*W;
+    ex.fillStyle='#c9b48f';ex.fillRect(cx-bw*0.28,g-bh*0.78,bw*0.56,bh*0.78);
+    ex.beginPath();ex.arc(cx,g-bh*0.88,bh*0.1,0,Math.PI*2);ex.fill();
+    ex.strokeStyle='#38d26b';ex.lineWidth=4;ex.strokeRect(cx-bw/2,g-bh,bw,bh);
+    ex.fillStyle='#38d26b';ex.fillText('person '+fs.bh.toFixed(2),Math.min(W-150,Math.max(4,cx-bw/2)),Math.max(24,g-bh-8));
+  }else{ex.fillStyle='#ff8a65';ex.fillText('no person in view',12,30);}}
+function readout(){
+  const x=fs.seen?(fs.x>=0?'+':'')+fs.x.toFixed(2):'—',h=fs.seen?fs.bh.toFixed(2):'—';
+  cap.innerHTML='<b>'+esc(fs.state)+'</b><br>Left/right '+x+' · Size '+h+' (stops at '+FM.TARGET+') · Speed '+Math.round(fs.vc)+' of '+FM.MAXV+'<br><span class="note">Click the floor to walk somewhere.</span>';}
 
 // ---------------- loop ----------------
 function size(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
   const fit=23/(2*Math.tan(19*Math.PI/180))/Math.min(1,cam.aspect*1.15);
-  const dir=cam.position.clone().sub(ctl.target).normalize();cam.position.copy(ctl.target).addScaledVector(dir,fit);ctl.maxDistance=Math.max(45,fit*1.5);}
+  const dir=cam.position.clone().sub(ctl.target).normalize();cam.position.copy(ctl.target).addScaledVector(dir,fit);ctl.maxDistance=Math.max(140,fit*1.5);}
 const ro=new ResizeObserver(size);ro.observe(view);size();
 setMode('out');setPlan('A');setMode('out');
 const clock=new THREE.Clock();const tmp=V(0,0,0);
@@ -401,16 +488,17 @@ function tick(){
   head.position.y=R+0.05+exp*4.2;
   pickables.forEach(m=>{const u=m.userData;m.position.copy(u.base).addScaledVector(u.ex,exp);});
   let coneOp=0;
+  if(mode!=='follow')cone.material.color.setHex(0xe3641c);
   head.rotation.set(0,0,0);
   if(mode==='idle'){
     if(!reduce)head.rotation.y=Math.sin(t*0.6)*0.35;
   }else{
     mt+=dt;const ph=Math.min(3,Math.floor(mt/DUR[mode]*4));cap.textContent=capT[mode][ph];
     if(mode==='follow'){
-      const a=mt*0.45;person.position.set(Math.sin(a)*6,0,Math.sin(a*2)*3.5);
-      tmp.copy(person.position);const d=moveRobot(tmp,4,dt);
-      if(d<3.2){robot.position.x-=Math.sin(robot.rotation.y)*(3.2-d)*dt*3;robot.position.z-=Math.cos(robot.rotation.y)*(3.2-d)*dt*3;}
-      coneOp=0.16;
+      fs.t+=dt;movePerson(dt);fs.ctl+=dt;
+      if(fs.ctl>=1/FM.HZ){fs.ctl=0;control();}
+      physics(dt);camFollow(dt);drawEye();readout();
+      coneOp=0.18;cone.material.color.setHex(fs.seen?0x38d26b:(fs.searching?0xffa000:0xe3641c));
     }else if(mode==='cute'){
       robot.rotation.y=Math.sin(mt*7)*0.35*(mt<3?1:0.3);
       head.rotation.z=Math.sin(mt*3)*0.18;head.rotation.y=Math.sin(mt*2.2)*0.4;
