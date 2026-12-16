@@ -157,10 +157,12 @@ File: [head_firmware/head_firmware.ino](head_firmware/head_firmware.ino)
 4. Open the sketch and type your Wi-Fi name and password at the top.
 5. Upload. Open Serial Monitor (115200). It prints the head's IP address, e.g. `192.168.1.57`.
 
-What the head can do now (open these in a browser to test):
-- `http://<ip>/capture` → a photo from BB-8's eye
-- `http://<ip>/beep?type=happy` → a BB-8 style chirp (`happy`, `sad`, `alert`, `thinking`)
-- `/record?sec=3` → records 3 seconds from the mic
+What the head can do now (open these in a browser to test). The mic and speaker run in the background, so the camera keeps answering while BB-8 listens or talks:
+- `http://<ip>/capture` → a photo from BB-8's eye (`?size=qvga` for the small, fast photos follow-me uses)
+- `http://<ip>/beep?type=happy` → a BB-8 chirp: `happy`, `sad`, `alert`, `thinking`, `curious`, `sleepy`
+- `http://<ip>/audio?ms=3000` → the last 3 seconds the mic heard (the mic is always on)
+- `http://<ip>/led?r=0&g=80&b=255` → mood LED colour (optional WS2812 behind the small eye on pin D0; set `MOOD_LED_PIN` to `-1` if you skip it)
+- `http://<ip>/status` → health check
 - `/play` (POST a WAV file) → plays speech through the speaker
 
 ---
@@ -176,7 +178,7 @@ python3 -m venv bb8env
 source bb8env/bin/activate
 ```
 ```bash
-pip install spherov2 bleak anthropic faster-whisper requests
+pip install spherov2 bleak anthropic faster-whisper requests ultralytics opencv-python numpy
 ```
 
 **AI access (Claude):** sign in with `ant auth login` (a Claude Console account, separate from claude.ai), or set `ANTHROPIC_API_KEY`. Each "find my keys" costs about 1–2 cents.
@@ -189,6 +191,29 @@ python bb8_brain.py
 
 Wake BB-8 by taking it off the charger and shaking it gently. The script finds it over Bluetooth, chirps, and starts listening. **Close the Star Wars / Sphero app first**, because only one device can connect to BB-8 at a time.
 
+The first run downloads the speech model and the person detector (a few hundred MB including PyTorch).
+
+**Calibrate follow-me (once):** stand about 1 m in front of BB-8's eye and run
+
+```bash
+python bb8_brain.py --calibrate
+```
+
+It prints your "box height" (for example `0.52`). Put that number in `TARGET_BOX_H` at the top of `bb8_brain.py`. Bigger means BB-8 stays closer to you.
+
+**Voice commands** (start with "BB-8, …"):
+
+| Say | BB-8 does |
+|---|---|
+| "follow me" / "come with me" | Follows you at about 1 m |
+| "stop" / "stay" / "wait" | Stops and stays put |
+| "find my keys" | Spins, looks, rolls toward them and says where they are |
+| "what does this say?" (or any question) | Looks and answers |
+| "be cute" / "let's play" | Cute mode on (it's on by default) + a happy spin |
+| "calm down" / "be quiet" | Cute mode off: no random moves or chirps |
+| "go to sleep" / "wake up" | Sleepy mode on / off |
+| "goodbye" | Stops and closes the program |
+
 ---
 
 ## 8. How it works (so you can change it)
@@ -200,6 +225,21 @@ Wake BB-8 by taking it off the charger and shaking it gently. The script finds i
    - **anything else** → takes 1 photo and asks Claude your question about it, then speaks the answer.
 4. Speech is made with the Mac's built-in `say` voice (16 kHz WAV) and played through BB-8's speaker.
 
+**Follow me** (about 5–8 times a second):
+1. The brain grabs a small photo (`/capture?size=qvga`) and runs a person detector (YOLO) on your computer.
+2. **Steering:** if you're left or right of the middle of the photo, BB-8 turns part of the way toward you (`TURN_GAIN`). Tiny offsets are ignored (`DEADBAND`) so it doesn't wobble.
+3. **Distance:** how tall you look tells it how far away you are. Small → roll faster (up to `FOLLOW_MAX_SPEED`), about `TARGET_BOX_H` → stop. It never backs up, because that would turn the camera away from you.
+4. **Lost you:** after 1 s it stops, after 3 s it turns 40° at a time with a curious chirp and an orange light, and after 15 s it says "I lost you" and goes back to idle.
+5. **Safety:** if the camera can't be reached, it stops right away. Speed is capped low for indoors.
+
+**Cute mode** (on by default when it isn't following):
+- Looks about twice a second. When it sees someone after a while, it says hi with a happy chirp, a wiggle and a blue light, and sometimes "Oh, hello!"
+- Turns a little to keep looking at you.
+- Every 20–60 s it does something small on its own: a wiggle, a look around, a nod, or a happy spin.
+- After 5 minutes alone it gets sleepy (slow chirp, dim purple light) and wakes up when it sees you again.
+
+Every number above is a setting at the top of `bb8_brain.py`.
+
 ---
 
 ## 9. Testing order (do it in this order)
@@ -208,7 +248,8 @@ Wake BB-8 by taking it off the charger and shaking it gently. The script finds i
 2. **Close the head**, run on battery: still connects to Wi-Fi?
 3. **Ball only**: run `python -c "from spherov2 import scanner; print(scanner.find_BB8())"` to confirm Bluetooth works.
 4. **Full system on the floor**: "BB-8, what do you see?" first, then "BB-8, find my keys".
-5. **Balance test**: repeat the coin-test drives (hard turns, stops, rug edge) with the finished head. If it falls off, it's too heavy or off-center: re-center the battery, go lighter, or move to Plan A+.
+5. **Follow-me in a clear room**: run `--calibrate` first. Then "BB-8, follow me" and walk slowly. If it zig-zags, lower `TURN_GAIN`. If it's sluggish, raise `SPEED_GAIN`. Keep it on one floor, away from stairs.
+6. **Balance test**: repeat the coin-test drives (hard turns, stops, rug edge) with the finished head. If it falls off, it's too heavy or off-center: re-center the battery, go lighter, or move to Plan A+.
 
 ---
 

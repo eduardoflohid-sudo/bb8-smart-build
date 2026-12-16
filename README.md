@@ -17,8 +17,8 @@ New parts: XIAO ESP32S3 Sense (camera + microphone + Wi-Fi), MAX98357A amplifier
 | [`index.html`](index.html) | The interactive 3D model ([live page](https://eduardoflohid-sudo.github.io/bb8-smart-build/)) |
 | [`BB8_AI_BUILD_GUIDE.md`](BB8_AI_BUILD_GUIDE.md) | Step-by-step build guide: what's inside, coin test, opening the head, wiring, software, testing |
 | [`ENGINEERING_REVIEW.md`](ENGINEERING_REVIEW.md) | Why parts go where they go: mass, power, heat, Plan A / A+ / B, and risks |
-| [`head_firmware/head_firmware.ino`](head_firmware/head_firmware.ino) | Arduino code for the XIAO ESP32S3 Sense in the head: camera, mic, speaker, beeps |
-| [`brain/bb8_brain.py`](brain/bb8_brain.py) | Python "brain" for your computer: voice commands, Claude vision, Bluetooth driving |
+| [`head_firmware/head_firmware.ino`](head_firmware/head_firmware.ino) | Arduino code for the XIAO ESP32S3 Sense in the head: camera, always-on mic, speaker, chirps, mood LED |
+| [`brain/bb8_brain.py`](brain/bb8_brain.py) | Python "brain" for your computer: voice commands, follow me, cute mode, Claude vision, Bluetooth driving |
 
 **Start with the build guide.** Do the coin test (section 2½) before ordering parts.
 
@@ -26,6 +26,6 @@ New parts: XIAO ESP32S3 Sense (camera + microphone + Wi-Fi), MAX98357A amplifier
 
 ## Status
 
-The 3D model is done. The firmware and brain cover the voice features ("find my stuff", "read it to me") and haven't been tested on hardware yet. Follow-me and cute mode are next.
+The 3D model is done. The firmware (v2) and brain cover voice commands, find my stuff, read it to me, follow me and cute mode. The logic has been checked in a simulation, but none of it has been tested on real hardware yet.
 
 Built with [three.js](https://threejs.org). The page is a single `index.html` with no build step.
