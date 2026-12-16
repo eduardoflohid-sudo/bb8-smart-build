@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BB-8 smart build</title>
+<meta name="claude:search" content="An interactive 3D model of a Sphero BB-8 toy robot that you can rotate, see through and explode to click every part inside the ball and head. It marks which parts are stock and which new camera, microphone, speaker and battery parts go in the head, and plays animated behaviors like following a person, acting cute and scanning a room. Looks like a product cutaway viewer on desert sand.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f1e4cb,#1d1611);--bg2:light-dark(#e6d3b0,#2a2018);--ink:light-dark(#22180f,#f3e7d2);--mute:light-dark(#6b5a47,#b9a68c);
+--or:#e3641c;--card:light-dark(#fbf5ea,#2f241b);--line:light-dark(#d9c4a0,#4a3a2b);--new:#e3641c;--stock:light-dark(#5d6b78,#9fb0bf)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Saira,Inter,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,4.4vw,48px);font-weight:700}
+h2{font-size:clamp(26px,3.2vw,38px);font-weight:700;margin-bottom:8px}
+h3{font-size:20px;font-weight:700}
+p{margin:0 0 10px;max-width:68ch}
+.band{padding-block:clamp(24px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{padding-bottom:12px}
+header p{color:var(--mute);margin-top:10px}
+.stage{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:stretch}
+#view{position:relative;height:min(68vh,620px);min-height:380px;border-radius:18px;background:radial-gradient(120% 90% at 50% 30%,var(--bg2),var(--bg));overflow:hidden;touch-action:none}
+#view canvas{display:block;width:100%;height:100%;cursor:grab}
+#tag{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font:600 13px Inter,sans-serif;padding:4px 9px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-140%);display:none}
+#cap{position:absolute;left:12px;right:12px;bottom:12px;background:color-mix(in srgb,var(--card) 88%,transparent);border-radius:12px;padding:10px 14px;font-size:15px;min-height:44px}
+.modes{position:absolute;top:12px;left:12px;display:flex;gap:6px;flex-wrap:wrap;max-width:62%}
+.plans{position:absolute;top:12px;right:12px;display:flex;gap:6px}
+.plans button[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#fff}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
+.steps article{background:var(--card);border-radius:18px;padding:18px;border-top:6px solid var(--c,var(--or))}
+.steps b{font-family:Saira,sans-serif;font-size:24px;display:block}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.side{display:flex;flex-direction:column;gap:14px}
+#info{background:var(--card);border-radius:18px;padding:18px 20px}
+.pill{display:inline-block;font:600 13px Inter,sans-serif;padding:2px 10px;border-radius:999px;color:#fff;margin-bottom:8px}
+.pill.new{background:var(--new)}.pill.stock{background:var(--stock)}
+#info dl{margin:10px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:15px}
+#info dt{color:var(--mute)}#info dd{margin:0}
+.list{background:var(--card);border-radius:18px;padding:14px 16px;flex:1}
+.list h3{font-size:15px;font-family:Inter,sans-serif;color:var(--mute);margin:10px 0 4px;font-weight:600}
+.list h3:first-child{margin-top:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:36px;padding:0 12px;font-size:14px;font-weight:500}
+.chips button.n{border-color:var(--new)}
+.chips button[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#fff}
+.beh{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin-top:18px}
+.beh article{background:var(--card);border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:10px}
+.beh ol{margin:0;padding-left:20px;font-size:15px}
+.beh li{margin-bottom:4px}
+.beh button{align-self:flex-start;background:var(--or);border-color:var(--or);color:#fff}
+.stockband{background:var(--ink);color:var(--bg)}
+.stockband .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:22px;margin-top:16px}
+.stockband b{display:block;font-family:Saira,sans-serif;font-size:21px;color:var(--or)}
+.stockband p{color:color-mix(in srgb,var(--bg) 80%,var(--ink))}
+.bars{margin-top:14px;display:grid;gap:8px;max-width:760px}
+.bar{display:grid;grid-template-columns:150px minmax(0,1fr) 54px;gap:10px;align-items:center;font-size:15px}
+.bar i{display:block;height:14px;border-radius:7px;background:var(--or)}
+.bar span:last-child{text-align:right;font-weight:600}
+.note{font-size:13px;color:var(--mute)}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}#view{height:62vh}}
+@media(max-width:480px){.bar{grid-template-columns:110px minmax(0,1fr) 46px}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>BB-8, made smart from the inside</h1>
+<p>Spin it, look through the shell, or pull it apart. Click any part to see what it does. <b style="color:var(--or)">Orange</b> parts are new, grey parts are the stock Sphero BB-8 (model R001). Switch between <b>Plan A</b> (everything in the head, heavy parts low) and <b>Plan B</b> (battery and speaker in the ball, power beamed up to the head).</p>
+</div></header>
+
+<section class="band" style="padding-top:8px"><div class="wrap stage">
+  <div id="view">
+    <div class="modes" role="group" aria-label="View">
+      <button id="m-out" aria-pressed="true">Outside</button>
+      <button id="m-xray" aria-pressed="false">See-through</button>
+      <button id="m-exp" aria-pressed="false">Exploded</button>
+    </div>
+    <div class="plans" role="group" aria-label="Layout">
+      <button id="p-A" aria-pressed="true">Plan A</button>
+      <button id="p-B" aria-pressed="false">Plan B</button>
+    </div>
+    <div id="tag"></div>
+    <div id="cap">Loading the 3D model…</div>
+  </div>
+  <div class="side">
+    <div id="info" aria-live="polite">
+      <h3>Pick a part</h3>
+      <p style="margin-top:8px">Click something in the model or a name below. Try <b>See-through</b> to see inside the ball.</p>
+    </div>
+    <div class="list" id="list"></div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>What it will do</h2>
+  <p>Your Mac or a Raspberry Pi is the brain. The head sends what it sees and hears over Wi-Fi, and the brain drives the stock ball over Bluetooth. Press play to watch each behavior in the model.</p>
+  <div class="beh" id="beh"></div>
+</div></section>
+
+<section class="band stockband"><div class="wrap">
+  <h2>From the outside, it's still just BB-8</h2>
+  <p>Nothing is glued, stuck or bolted onto the outside. Every new part hides behind something BB-8 already has.</p>
+  <div class="grid">
+    <div><b>Camera</b><p>Sits behind the big black eye. The lens is swapped for the same-looking tinted acrylic, or has a 3 mm hole at its dark center.</p></div>
+    <div><b>Microphone</b><p>A 1 mm port under the head's rim, facing the ball, where nobody looks.</p></div>
+    <div><b>Speaker</b><p>Plan A: faces down into the gap under the head, sound comes out around the rim. Plan B: sits low in the ball and plays through the shell.</p></div>
+    <div><b>Charging</b><p>Plan A: ball on its R001WC stand, head on USB-C. Plan B: the head has no battery. It runs on power sent up from the ball.</p></div>
+  </div>
+  <h3 style="margin-top:26px;font-size:20px" id="wtitle">Weight added</h3>
+  <div class="bars" id="bars"></div>
+  <p class="note" style="margin-top:10px">Estimates from typical part specs. Grams in the head cost far more than grams low in the ball: the head is held on only by magnets, and weight low in the ball makes it <i>more</i> stable.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Measure first: the coin test picks the plan</h2>
+  <p>Tape coins inside the head, low and centered: a US nickel is 5.0 g, a penny 2.5 g. Drive hard turns, sudden stops and a rug edge in the Sphero app. Add 2.5 g at a time until the head falls off.</p>
+  <div class="steps">
+    <article style="--c:#3a8f5c"><b>22 g or more</b><p><b style="font-size:18px">Plan A</b>Everything in the head, battery flat at the bottom. Ball stays sealed. Fully reversible.</p></article>
+    <article style="--c:#e0a020"><b>12 – 22 g</b><p><b style="font-size:18px">Plan A+</b>Plan A plus stronger N52 magnets inside the head base. Re-test after.</p></article>
+    <article style="--c:#c8402a"><b>Under 12 g</b><p><b style="font-size:18px">Plan B</b>Open the ball. Battery, speaker and a wireless power transmitter go low on the cart. The head drops to about 8 g.</p></article>
+  </div>
+  <h2 style="margin-top:40px">Build order</h2>
+  <div class="beh">
+    <article><h3>1 · Head on the bench</h3><p>Coin test first. Then open the head, fit the camera behind the eye, put the battery flat and centered at the bottom, flash the firmware. Test photos and beeps with it still open.</p></article>
+    <article><h3>2 · Brain talks to ball</h3><p>Run the brain on your Mac. Check it finds BB-8 over Bluetooth and can spin and roll it.</p></article>
+    <article><h3>3 · Find + read</h3><p>Turn on the voice commands from the guide: "find my keys" and "what does this say?"</p></article>
+    <article><h3>4 · Follow + cute</h3><p>Add person tracking and personality next: following you at about 1 m, chirps, wiggles and LED moods.</p></article>
+  </div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const cap=$('#cap'), view=$('#view'), tagEl=$('#tag');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------------- part catalogue ----------------
+const P={
+ shell:{n:'Outer shell',g:'Ball · stock',k:'stock',d:'Two plastic halves sealed at the seam. It rolls, and the drive cart inside stays level.',w:'Stays sealed in Plan A. Plan B cuts the seam, then reseals and rebalances it.',s:'About 7.3 cm across'},
+ panels:{n:'Orange panels',g:'Ball · stock',k:'stock',d:'Paint and decals, the BB-8 look.',w:'Untouched.',s:'—'},
+ wheels:{n:'Drive wheels',g:'Ball · stock',k:'stock',d:'Two rubber wheels push on the inside of the shell, like a hamster in a ball.',w:'Inside the ball, at the bottom.',s:'2 wheels'},
+ motors:{n:'Drive motors',g:'Ball · stock',k:'stock',d:'Two small DC gear motors. Spinning one faster than the other turns BB-8.',w:'On the drive cart.',s:'2 motors'},
+ board:{n:'Main board',g:'Ball · stock',k:'stock',d:'Microcontroller, Bluetooth LE radio, gyro and accelerometer. Keeps BB-8 balanced and knows its heading. The brain sends it "roll" and "turn" commands over Bluetooth.',w:'Middle of the cart.',s:'Controlled with the spherov2 library'},
+ battery:{n:'Ball battery',g:'Ball · stock',k:'stock',d:'Rechargeable Li-ion cell that powers the motors and board.',w:'On the cart.',s:'3.7 V, single cell'},
+ coil:{n:'Charging coil',g:'Ball · stock',k:'stock',d:'Picks up power wirelessly from the R001WC stand (5 V, 500 mA in).',w:'Very bottom of the ball.',s:'—'},
+ leds:{n:'Status LEDs',g:'Ball · stock',k:'stock',d:'Colour light plus the blue "tail" light used for aiming. The brain can set the colour to show moods.',w:'On the board, glowing through the shell.',s:'RGB + blue'},
+ mast:{n:'Magnet mast',g:'Ball · stock',k:'stock',d:'A spring-loaded arm with magnets and small wheels. It presses against the top of the shell and holds the head on through it.',w:'Center of the cart, pointing up.',s:'Sets how much the head can weigh'},
+ headshell:{n:'Head dome',g:'Head · stock',k:'stock',d:'Hollow plastic dome, empty from the factory. The camera and mic have to live here: it\'s the only part with a steady view forward.',w:'Opened at the bottom seam. The outside is never cut.',s:'About 4.5 cm wide'},
+ hmag:{n:'Head magnets',g:'Head · stock',k:'stock',d:'Grab the mast magnets through the shell. Don\'t move them, or the head won\'t sit straight.',w:'Bottom of the head.',s:'Mark N/S if one comes loose'},
+ pads:{n:'Slide pads',g:'Head · stock',k:'stock',d:'Felt or rollers that let the head glide over the ball.',w:'Bottom rim.',s:'—'},
+ xiao:{n:'XIAO ESP32S3 Sense',g:'Head · new',k:'new',d:'The head\'s computer. Wi-Fi, camera port and microphone on one thumb-sized board. It sends photos and sound to the brain and plays sounds back.',w:'Standing up in the middle, USB-C facing down so you can reach it with the head off.',s:'21 × 17.5 mm · about 5 g with camera'},
+ cam:{n:'Camera',g:'Head · new',k:'new',d:'BB-8\'s new eye. It sees people to follow, your lost keys, and labels to read.',w:'Right behind the big black eye lens.',s:'OV2640 / OV3660 on a ribbon'},
+ mic:{n:'Microphone',g:'Head · new',k:'new',d:'Hears "BB-8, …" commands. It\'s built onto the Sense board.',w:'Board edge, with a hidden 1 mm port under the rim.',s:'Digital PDM mic'},
+ amp:{n:'Speaker amplifier',g:'Head · new',k:'new',pl:'A',d:'Turns the board\'s digital audio into sound for the speaker.',w:'Standing against the side wall, low.',s:'MAX98357A mini · about 1 g'},
+ spk:{n:'Speaker',g:'Head · new',k:'new',pl:'A',d:'Plays BB-8 chirps and spoken answers.',w:'Facing down into the gap above the ball.',s:'15–20 mm, 8 Ω · about 2 g'},
+ lipo:{n:'Head battery',g:'Head · new',k:'new',pl:'A',d:'Powers the head on its own, since no wires can cross the spinning shell. It\'s the heaviest new part, so it goes lowest. It charges through the XIAO\'s USB-C.',w:'Flat on the floor of the head, right over the magnets. Low and centered keeps the head from tipping.',s:'3.7 V, 150–200 mAh with protection · about 4 g'},
+ sw:{n:'On/off switch',g:'Head · new',k:'new',pl:'A',d:'Cuts the head battery so it doesn\'t drain on the shelf.',w:'Inside the bottom rim. You reach it by lifting the head off.',s:'Tiny slide switch'},
+ rx:{n:'Power receiver coil',g:'Head · new',k:'new',pl:'B',d:'Picks up power beamed up through the shell from the coil on the mast, the same way the ball charges on its stand. It replaces the head battery. A small capacitor rides out bumps.',w:'Flat ring in the head base, around the magnets. The magnets keep it lined up over the transmitter automatically.',s:'5 V, ~600 mA class, 20–25 mm · about 2.5 g'},
+ tx:{n:'Power transmitter coil',g:'Ball · new',k:'new',pl:'B',d:'Sends power up through about 3 mm of shell to the head. Its driver board sits on the cart.',w:'Ring under the mast\'s magnet cap, always right under the head.',s:'Expect 40–60% efficiency: about 1.5 W in for 0.8 W out'},
+ bbat:{n:'Extra ball battery',g:'Ball · new',k:'new',pl:'B',d:'Powers the head link and the voice board, so the stock battery keeps running the motors. Weight here is cheap: low on the cart it makes BB-8 more stable.',w:'Flat on the cart, centered left-right so BB-8 doesn\'t lean.',s:'3.7 V LiPo, 300–500 mAh · about 6–8 g'},
+ vbrd:{n:'Voice board',g:'Ball · new',k:'new',pl:'B',d:'A second tiny Wi-Fi board (XIAO ESP32-C3) with an amplifier. It plays chirps and speech, and switches the head power on and off.',w:'On the cart, beside the stock board.',s:'XIAO ESP32-C3 + MAX98357A · about 3 g'},
+ bspk:{n:'Ball speaker',g:'Ball · new',k:'new',pl:'B',d:'Plays sound through the shell. It\'s muffled a little, so test loudness before closing the ball.',w:'Low on the cart, facing the side of the shell.',s:'20 mm, 8 Ω · about 2 g'},
+ led:{n:'Mood light',g:'Head · new · optional',k:'new',d:'A tiny RGB LED behind the small eye that glows to show listening, thinking or happy. Good for cute mode.',w:'Behind the small lens.',s:'1 WS2812 mini · under 0.1 g'}
+};
+let plan='A';
+const groups=[['Head · new',k=>P[k].g.startsWith('Head · new')],['Ball · new',k=>P[k].g==='Ball · new'],['Head · stock',k=>P[k].g==='Head · stock'],['Ball · stock',k=>P[k].g==='Ball · stock']];
+function list(){$('#list').innerHTML=groups.map(([t,f])=>[t,Object.keys(P).filter(k=>f(k)&&(!P[k].pl||P[k].pl===plan))]).filter(g=>g[1].length).map(([t,ks])=>`<h3>${t}</h3><div class="chips">${ks.map(k=>`<button data-p="${k}" class="${P[k].k==='new'?'n':''}" aria-pressed="false">${P[k].n}</button>`).join('')}</div>`).join('');}
+
+const WT={A:{head:[['Board + camera',5],['Battery',4],['Speaker',2],['Amplifier',1],['Wire, tape, switch',2]],ball:[]},
+ B:{head:[['Board + camera',5],['Receiver coil',2.5],['Capacitor, wire',0.5]],ball:[['Extra battery',7],['Transmitter coil + driver',4],['Voice board + amp',3],['Speaker',2]]}};
+list();
+function bars(){const w=WT[plan],h=w.head.reduce((a,b)=>a+b[1],0),b=w.ball.reduce((a,c)=>a+c[1],0);
+ $('#wtitle').textContent=`Plan ${plan}: ${h} g on the head`+(b?`, ${b} g low in the ball`:'');
+ const row=(n,g,c)=>`<div class="bar"><span>${n}</span><i style="width:${g/7*100}%;${c?'background:'+c:''}"></i><span>${g} g</span></div>`;
+ $('#bars').innerHTML=w.head.map(([n,g])=>row('Head · '+n,g)).join('')+w.ball.map(([n,g])=>row('Ball · '+n,g,'var(--stock)')).join('');}
+bars();
+
+const B=[
+ {id:'follow',t:'Follow me',steps:['The camera sends about 5 frames a second to the brain.','A person detector finds you and draws a box around you.','Box left or right of center → turn toward you. Box small → roll closer. Box big → stop at about 1 m.','Lose you? Spin slowly and chirp until it sees you again.']},
+ {id:'cute',t:'Be cute',steps:['Says hi with happy chirps when it sees a face.','Wiggles side to side, nods by rocking the ball, and lights its mood LED.','Gets "sleepy" after a while: slow sad chirp, rolls back to its charger area.','Random little moods, so it feels alive and isn\'t scripted.']},
+ {id:'scan',t:'Find my stuff',steps:['"BB-8, find my keys."','Spins in place and takes 8 photos, one every 45°.','The AI picks the photo with your keys.','Turns that way, rolls closer, and says where they are.']},
+ {id:'read',t:'Read it to me',steps:['"BB-8, what does this say?"','Tips back to look up at what you\'re holding.','The AI reads the label, letter or expiry date.','Says the answer out loud through its speaker.']}
+];
+$('#beh').innerHTML=B.map(b=>`<article><h3>${b.t}</h3><ol>${b.steps.map(s=>`<li>${s}</li>`).join('')}</ol><button data-b="${b.id}">Play in 3D</button></article>`).join('');
+
+if(!window.THREE){cap.textContent='The 3D library could not load. Check your connection and reload.';}
+else{
+// ---------------- scene ----------------
+const R=3.65;
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+view.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(38,1,0.1,200);
+cam.position.set(13,11,17);
+const ctl=new THREE.OrbitControls(cam,renderer.domElement);
+ctl.target.set(0,7.5,0);ctl.enableDamping=true;ctl.minDistance=8;ctl.maxDistance=45;ctl.maxPolarAngle=Math.PI*0.52;
+ctl.autoRotate=!reduce;ctl.autoRotateSpeed=0.6;ctl.enablePan=false;
+scene.add(new THREE.HemisphereLight(0xfff4e0,0x8a6a45,0.85));
+const sun=new THREE.DirectionalLight(0xffffff,0.9);sun.position.set(8,14,10);scene.add(sun);
+const rim=new THREE.DirectionalLight(0xffd8b0,0.35);rim.position.set(-10,6,-8);scene.add(rim);
+
+// soft shadow
+const sc=document.createElement('canvas');sc.width=sc.height=128;
+const sx=sc.getContext('2d');const gr=sx.createRadialGradient(64,64,4,64,64,62);
+gr.addColorStop(0,'rgba(40,25,10,.55)');gr.addColorStop(1,'rgba(40,25,10,0)');sx.fillStyle=gr;sx.fillRect(0,0,128,128);
+const shadow=new THREE.Mesh(new THREE.PlaneGeometry(10,10),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sc),transparent:true,depthWrite:false}));
+shadow.rotation.x=-Math.PI/2;shadow.position.y=0.01;scene.add(shadow);
+
+const pickables=[], fades=[];
+const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:0.55,metalness:0.05},o));
+function part(geo,mat,id,pos,ex,parent,rot){
+  const m=new THREE.Mesh(geo,mat);m.position.copy(pos);if(rot)m.rotation.set(...rot);
+  m.userData={id,base:pos.clone(),ex:ex||new THREE.Vector3()};
+  parent.add(m);pickables.push(m);return m;
+}
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const up=V(0,1,0);
+
+const robot=new THREE.Group();robot.position.y=R;scene.add(robot);
+const shellG=new THREE.Group();robot.add(shellG);
+const cart=new THREE.Group();robot.add(cart);
+const head=new THREE.Group();head.position.y=R+0.05;robot.add(head);
+const headInner=new THREE.Group();head.add(headInner);
+
+// ---- ball shell
+const shellMat=M(0xf4f1ea,{roughness:0.35,transparent:true});fades.push(shellMat);
+part(new THREE.SphereGeometry(R,64,48),shellMat,'shell',V(0,0,0),null,shellG);
+const orMat=M(0xe3641c,{roughness:0.45,transparent:true}),gyMat=M(0x9aa1a8,{roughness:0.4,metalness:0.3,transparent:true}),dkMat=M(0x5b6168,{transparent:true});
+fades.push(orMat,gyMat,dkMat);
+const cap_=(r0,r1,mat,dir,lift)=>{const a0=Math.asin(r0/R),a1=Math.asin(r1/R);
+  const m=part(new THREE.SphereGeometry(R+lift,48,6,0,Math.PI*2,a0,a1-a0),mat,'panels',V(0,0,0),null,shellG);
+  m.quaternion.setFromUnitVectors(up,dir);};
+[V(1,0,0),V(-1,0,0),V(0,0,1),V(0,0,-1),V(0,-1,0),V(.7,.7,0).normalize(),V(-.7,.7,0).normalize()].forEach((d,i)=>{
+  const big=i<5;
+  cap_(0,big?1.15:0.7,i%2?dkMat:gyMat,d,0.012);
+  cap_(big?1.15:0.7,big?1.75:1.0,orMat,d,0.018);
+});
+
+// ---- drive cart (stays level)
+const steel=M(0xb9bec4,{metalness:0.6,roughness:0.35}),rub=M(0x1f1f22,{roughness:0.9});
+part(new THREE.CylinderGeometry(1.7,1.7,0.22,40),M(0x7d848c),'motors',V(0,-1.75,0),V(0,-1,0),cart);
+[-1,1].forEach(s=>{
+  part(new THREE.CylinderGeometry(0.85,0.85,0.45,32),rub,'wheels',V(s*1.55,-2.3,0),V(s*1.6,-1.6,0),cart,[0,0,Math.PI/2]);
+  part(new THREE.CylinderGeometry(0.42,0.42,1.0,24),steel,'motors',V(s*0.62,-2.25,0),V(s*0.8,-1.2,0),cart,[0,0,Math.PI/2]);
+});
+part(new THREE.BoxGeometry(2.3,0.7,1.3),M(0x2f6db5),'battery',V(0,-1.25,0.2),V(0,-0.6,1.8),cart);
+part(new THREE.BoxGeometry(2.7,0.09,2.3),M(0x2e7d4f,{roughness:0.6}),'board',V(0,-0.7,0),V(0,0.4,0),cart);
+part(new THREE.SphereGeometry(0.16,16,12),M(0x4aa3ff,{emissive:0x2f7cff,emissiveIntensity:1.4}),'leds',V(0.6,-0.55,-0.7),V(0,0.4,0),cart);
+part(new THREE.SphereGeometry(0.16,16,12),M(0xffffff,{emissive:0xff5a1f,emissiveIntensity:1.2}),'leds',V(-0.6,-0.55,0.7),V(0,0.4,0),cart);
+part(new THREE.TorusGeometry(1.25,0.13,12,48),M(0xc9743b,{metalness:0.7,roughness:0.3}),'coil',V(0,-3.3,0),V(0,-2,0),cart,[Math.PI/2,0,0]);
+part(new THREE.CylinderGeometry(0.17,0.17,3.6,16),steel,'mast',V(0,1.15,0),V(0,1.4,0),cart);
+part(new THREE.CylinderGeometry(1.0,1.0,0.28,32),M(0x8d949b),'mast',V(0,3.05,0),V(0,1.4,0),cart);
+[-1,1].forEach(s=>{
+  part(new THREE.CylinderGeometry(0.28,0.28,0.16,20),M(0xb3262e,{metalness:0.4}),'mast',V(s*0.45,3.25,0),V(0,1.4,0),cart);
+  part(new THREE.CylinderGeometry(0.22,0.22,0.18,16),rub,'mast',V(s*0.95,3.2,0.3),V(0,1.4,0),cart,[0,0,Math.PI/2]);
+});
+
+// ---- head (stock)
+const HR=2.3;
+const hMat=M(0xf4f1ea,{roughness:0.35,transparent:true,side:THREE.DoubleSide});fades.push(hMat);
+part(new THREE.SphereGeometry(HR,48,24,0,Math.PI*2,0,Math.PI/2),hMat,'headshell',V(0,0,0),null,head);
+const hBase=M(0xd9d6cf,{transparent:true});fades.push(hBase);
+part(new THREE.CylinderGeometry(HR,HR*0.93,0.22,48),hBase,'headshell',V(0,-0.05,0),null,head);
+const hOr=M(0xe3641c,{transparent:true}),hGy=M(0x9aa1a8,{metalness:0.35,transparent:true});fades.push(hOr,hGy);
+part(new THREE.TorusGeometry(Math.sqrt(HR*HR-0.35**2),0.09,8,64),hOr,'headshell',V(0,0.35,0),null,head,[Math.PI/2,0,0]);
+part(new THREE.TorusGeometry(Math.sqrt(HR*HR-1.15**2),0.07,8,64),hGy,'headshell',V(0,1.15,0),null,head,[Math.PI/2,0,0]);
+part(new THREE.TorusGeometry(Math.sqrt(HR*HR-1.45**2),0.06,8,64),hOr,'headshell',V(0,1.45,0),null,head,[Math.PI/2,0,0]);
+const eyeMat=M(0x0b0b0d,{roughness:0.1,metalness:0.5,transparent:true});fades.push(eyeMat);
+const eyeDir=V(0,Math.sin(0.55),Math.cos(0.55));
+part(new THREE.SphereGeometry(0.55,32,20),eyeMat,'cam',eyeDir.clone().multiplyScalar(HR-0.12),null,head);
+const ring=part(new THREE.TorusGeometry(0.6,0.07,10,40),hGy,'headshell',eyeDir.clone().multiplyScalar(HR-0.02),null,head);
+ring.quaternion.setFromUnitVectors(V(0,0,1),eyeDir);
+const sEyeDir=V(0.55,0.32,0.77).normalize();
+part(new THREE.SphereGeometry(0.24,20,14),eyeMat,'led',sEyeDir.clone().multiplyScalar(HR-0.06),null,head);
+[[0.35,1.7,0.04],[-0.3,1.05,0.06]].forEach(([x,h,r])=>part(new THREE.CylinderGeometry(r,r,h,8),hGy,'headshell',V(x,HR-0.15+h/2,-0.2),null,head));
+[-1,1].forEach(s=>{
+  part(new THREE.CylinderGeometry(0.3,0.3,0.2,20),M(0xb3262e,{metalness:0.4}),'hmag',V(s*0.45,0.12,0),V(0,-1.2,0),headInner);
+  part(new THREE.CylinderGeometry(0.22,0.22,0.08,16),rub,'pads',V(s*1.3,-0.18,0.5),V(0,-1.2,0),headInner);
+  part(new THREE.CylinderGeometry(0.22,0.22,0.08,16),rub,'pads',V(s*1.3,-0.18,-0.5),V(0,-1.2,0),headInner);
+});
+
+// ---- head (NEW parts)
+const glowO=(c)=>M(c,{emissive:0xe3641c,emissiveIntensity:0.18});
+part(new THREE.BoxGeometry(1.75,2.1,0.28),glowO(0x1d4f91),'xiao',V(0,1.05,0.25),V(0,2.6,0.4),headInner);
+part(new THREE.BoxGeometry(0.4,0.22,0.3),steel,'xiao',V(0,0.12,0.25),V(0,2.6,0.4),headInner);
+part(new THREE.BoxGeometry(0.85,0.85,0.35),glowO(0x111114),'cam',eyeDir.clone().multiplyScalar(HR-0.85),V(0,2.2,2.6),headInner);
+part(new THREE.CylinderGeometry(0.28,0.28,0.4,20),M(0x222226,{metalness:0.6,roughness:0.2}),'cam',eyeDir.clone().multiplyScalar(HR-0.55),V(0,2.2,2.6),headInner,[Math.PI/2-0.55,0,0]);
+part(new THREE.BoxGeometry(0.35,0.18,0.3),glowO(0xe3641c),'mic',V(0.65,0.3,0.55),V(2.2,1.6,1.4),headInner);
+part(new THREE.BoxGeometry(0.12,0.9,1.0),glowO(0x6b3fa0),'amp',V(-1.55,0.75,-0.35),V(-2.6,1.6,-0.6),headInner).userData.pl='A';
+part(new THREE.CylinderGeometry(0.72,0.72,0.28,32),glowO(0x2b2b30),'spk',V(1.3,0.2,-0.75),V(2.6,1.0,-1.6),headInner).userData.pl='A';
+part(new THREE.BoxGeometry(1.6,0.35,1.15),glowO(0xc8ccd2),'lipo',V(0,0.42,-0.5),V(0,2.2,-2.8),headInner).userData.pl='A';
+part(new THREE.BoxGeometry(0.4,0.2,0.22),glowO(0xe3641c),'sw',V(-1.5,0.2,0.65),V(-2.8,0.8,1.6),headInner).userData.pl='A';
+// Plan B parts
+part(new THREE.TorusGeometry(1.05,0.11,10,48),glowO(0xc9743b),'rx',V(0,0.02,0),V(0,1.2,0),headInner,[Math.PI/2,0,0]).userData.pl='B';
+part(new THREE.TorusGeometry(1.05,0.11,10,48),glowO(0xc9743b),'tx',V(0,2.78,0),V(0,1.4,0),cart,[Math.PI/2,0,0]).userData.pl='B';
+part(new THREE.BoxGeometry(0.9,0.1,0.7),glowO(0x1d4f91),'tx',V(1.15,-0.55,-0.75),V(1.4,0.6,-0.6),cart).userData.pl='B';
+part(new THREE.BoxGeometry(1.8,0.32,1.1),glowO(0xc8ccd2),'bbat',V(0,-0.4,-0.1),V(0,0.9,-1.4),cart).userData.pl='B';
+part(new THREE.BoxGeometry(0.9,0.12,0.75),glowO(0x6b3fa0),'vbrd',V(-1.15,-0.55,-0.75),V(-1.6,0.6,-0.6),cart).userData.pl='B';
+part(new THREE.CylinderGeometry(0.8,0.8,0.28,32),glowO(0x2b2b30),'bspk',V(0,-1.15,-1.6),V(0,-0.4,-1.4),cart,[Math.PI/2,0,0]).userData.pl='B';
+part(new THREE.SphereGeometry(0.12,12,10),M(0x66e0ff,{emissive:0x33ccff,emissiveIntensity:1.6}),'led',sEyeDir.clone().multiplyScalar(HR-0.45),V(1.6,1.6,1.4),headInner);
+
+// camera field of view cone
+const coneG=new THREE.ConeGeometry(3.2,9,32,1,true);coneG.translate(0,-4.5,0);
+const cone=new THREE.Mesh(coneG,new THREE.MeshBasicMaterial({color:0xe3641c,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));
+cone.position.copy(eyeDir.clone().multiplyScalar(HR));cone.rotation.x=-Math.PI/2+ -0.25;head.add(cone);
+
+// person for follow demo
+const person=new THREE.Group();
+const pm=M(0x3b2e24,{roughness:0.8});
+const body=new THREE.Mesh(new THREE.CylinderGeometry(0.75,0.95,5.5,20),pm);body.position.y=3.2;person.add(body);
+const ph=new THREE.Mesh(new THREE.SphereGeometry(0.8,20,16),pm);ph.position.y=7;person.add(ph);
+person.visible=false;scene.add(person);
+
+// ---------------- state ----------------
+let xray=0,xT=0,exp=0,eT=0,sel=null,mode='idle',mt=0,dist=0;
+const setMode=(m)=>{
+  ['out','xray','exp'].forEach(k=>$('#m-'+k).setAttribute('aria-pressed',k===m));
+  xT=m==='out'?0:1;eT=m==='exp'?1:0;
+  if(m==='exp')cap.textContent='Exploded: the head lifts off and the new parts spread out. Click one.';
+  else if(m==='xray')cap.textContent='See-through: the drive cart stays level while the shell rolls around it.';
+  else cap.textContent='Drag to spin, scroll or pinch to zoom. Click a part.';
+};
+function setPlan(p){plan=p;['A','B'].forEach(k=>$('#p-'+k).setAttribute('aria-pressed',k===p));
+  pickables.forEach(m=>{const q=m.userData.pl;m.visible=!q||q===p;});
+  if(sel&&P[sel].pl&&P[sel].pl!==p){sel=null;tagEl.style.display='none';}
+  list();bars();
+  if(p==='B'&&xT===0)setMode('xray');
+  cap.textContent=p==='A'?'Plan A: everything in the head. Battery flat at the bottom, right over the magnets.':'Plan B: battery, speaker and a power transmitter low in the ball. The head runs on power beamed up through the shell.';}
+$('#p-A').onclick=()=>setPlan('A');$('#p-B').onclick=()=>setPlan('B');
+$('#m-out').onclick=()=>setMode('out');$('#m-xray').onclick=()=>setMode('xray');$('#m-exp').onclick=()=>setMode('exp');
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function select(id){
+  sel=id;const p=P[id];
+  document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===id));
+  $('#info').innerHTML=`<span class="pill ${p.k}">${esc(p.g)}</span><h3>${esc(p.n)}</h3><p style="margin-top:8px">${esc(p.d)}</p><dl><dt>Where</dt><dd>${esc(p.w)}</dd><dt>Spec</dt><dd>${esc(p.s)}</dd></dl>`;
+  pickables.forEach(m=>{const on=m.userData.id===id;
+    if(m.material.emissive){if(!m.userData.e0)m.userData.e0=[m.material.emissive.getHex(),m.material.emissiveIntensity];
+      if(on&&id!=='shell'&&id!=='headshell'){m.material=m.material.clone();m.material.emissive.setHex(0xe3641c);m.material.emissiveIntensity=0.55;m.userData.hl=true;}
+      else if(m.userData.hl){m.material.emissive.setHex(m.userData.e0[0]);m.material.emissiveIntensity=m.userData.e0[1];m.userData.hl=false;}}});
+  const inside=!['shell','panels','headshell'].includes(id);
+  if(inside&&xT===0)setMode(P[id].g.startsWith('Head · new')?'exp':'xray');
+  ctl.autoRotate=false;
+}
+$('#list').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)select(b.dataset.p);});
+
+// picking
+const ray=new THREE.Raycaster(),mp=new THREE.Vector2();let down=null;
+renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];ctl.autoRotate=false;});
+renderer.domElement.addEventListener('pointerup',e=>{
+  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
+  const r=renderer.domElement.getBoundingClientRect();
+  mp.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
+  ray.setFromCamera(mp,cam);
+  const skip=xray>0.5?['shell','panels','headshell']:[];
+  const hit=ray.intersectObjects(pickables.filter(m=>!skip.includes(m.userData.id)&&m.visible),false)[0];
+  if(hit)select(hit.object.userData.id);
+});
+
+// behaviors
+const capT={follow:['Camera sees you. Person found in the frame.','You\'re right of center: turning toward you.','You\'re far away: rolling closer.','About 1 m away: stopping. Chirp!'],
+ cute:['Spots you: happy chirp!','Wiggle wiggle.','Little nod and a head tilt.','Mood light goes happy blue.'],
+ scan:['"BB-8, find my keys." Thinking chirp.','Spinning: photo 3 of 8…','The AI checks all 8 photos.','Found them! Rolling closer: "Your keys are on the couch."'],
+ read:['"BB-8, what does this say?"','Tilting back to look up at the label.','The AI reads the label…','Speaking the answer out loud.']};
+const DUR={follow:16,cute:7,scan:10,read:6};
+$('#beh').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;
+  mode=b.dataset.b;mt=0;setMode('out');ctl.autoRotate=false;
+  robot.position.set(0,R,0);robot.rotation.y=0;person.visible=mode==='follow'||mode==='read';
+  if(mode==='read')person.position.set(0,0,5.5);
+  view.scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'});});
+
+// ---------------- loop ----------------
+function size(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+  const fit=23/(2*Math.tan(19*Math.PI/180))/Math.min(1,cam.aspect*1.15);
+  const dir=cam.position.clone().sub(ctl.target).normalize();cam.position.copy(ctl.target).addScaledVector(dir,fit);ctl.maxDistance=Math.max(45,fit*1.5);}
+const ro=new ResizeObserver(size);ro.observe(view);size();
+setMode('out');setPlan('A');setMode('out');
+const clock=new THREE.Clock();const tmp=V(0,0,0);
+function moveRobot(target,maxV,dt){
+  const p=robot.position;const dx=target.x-p.x,dz=target.z-p.z;const d=Math.hypot(dx,dz);
+  const want=Math.atan2(dx,dz);let dy=want-robot.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));
+  robot.rotation.y+=dy*Math.min(1,dt*4);
+  const step=Math.min(d,maxV*dt)*(d>0.05?1:0);
+  p.x+=Math.sin(robot.rotation.y)*step;p.z+=Math.cos(robot.rotation.y)*step;
+  shellG.rotation.x+=step/R;return d;
+}
+function tick(){
+  const dt=Math.min(clock.getDelta(),0.05);const t=clock.elapsedTime;
+  xray+=(xT-xray)*Math.min(1,dt*6);exp+=(eT-exp)*Math.min(1,dt*5);
+  fades.forEach(m=>{m.opacity=1-0.88*xray;m.depthWrite=xray<0.5;});
+  head.position.y=R+0.05+exp*4.2;
+  pickables.forEach(m=>{const u=m.userData;m.position.copy(u.base).addScaledVector(u.ex,exp);});
+  let coneOp=0;
+  head.rotation.set(0,0,0);
+  if(mode==='idle'){
+    if(!reduce)head.rotation.y=Math.sin(t*0.6)*0.35;
+  }else{
+    mt+=dt;const ph=Math.min(3,Math.floor(mt/DUR[mode]*4));cap.textContent=capT[mode][ph];
+    if(mode==='follow'){
+      const a=mt*0.45;person.position.set(Math.sin(a)*6,0,Math.sin(a*2)*3.5);
+      tmp.copy(person.position);const d=moveRobot(tmp,4,dt);
+      if(d<3.2){robot.position.x-=Math.sin(robot.rotation.y)*(3.2-d)*dt*3;robot.position.z-=Math.cos(robot.rotation.y)*(3.2-d)*dt*3;}
+      coneOp=0.16;
+    }else if(mode==='cute'){
+      robot.rotation.y=Math.sin(mt*7)*0.35*(mt<3?1:0.3);
+      head.rotation.z=Math.sin(mt*3)*0.18;head.rotation.y=Math.sin(mt*2.2)*0.4;
+      shellG.rotation.x=Math.sin(mt*5)*0.25;
+      if(mt>3.5)head.rotation.x=Math.sin(mt*4)*0.12;
+    }else if(mode==='scan'){
+      if(mt<7){const k=Math.min(7,mt)/7*Math.PI*2;robot.rotation.y=Math.floor(k/(Math.PI/4))*(Math.PI/4)+Math.min(1,(k%(Math.PI/4))/(Math.PI/4)*2)*(Math.PI/4)*0;
+        robot.rotation.y+=Math.min(1,((k%(Math.PI/4))/(Math.PI/4))*1.6)*(Math.PI/4);
+        coneOp=((mt*8/7)%1)<0.15?0.35:0.1;cap.textContent='Spinning: photo '+(1+Math.min(7,Math.floor(mt*8/7)))+' of 8…';}
+      else{robot.rotation.y+=(Math.PI*0.75-robot.rotation.y)*Math.min(1,dt*3);
+        if(mt>8.2){const s=Math.min(dt*2,Math.max(0,3-Math.hypot(robot.position.x,robot.position.z)));robot.position.x+=Math.sin(robot.rotation.y)*s;robot.position.z+=Math.cos(robot.rotation.y)*s;shellG.rotation.x+=s/R;}
+        coneOp=0.12;}
+    }else if(mode==='read'){
+      head.rotation.x=-Math.min(1,mt/1.2)*0.32;coneOp=mt>1&&mt<4.5?0.2:0.05;
+    }
+    if(mt>DUR[mode]){mode='idle';person.visible=false;cap.textContent='Done. Play another behavior, or click a part.';}
+  }
+  cone.material.opacity+=(coneOp-cone.material.opacity)*Math.min(1,dt*6);
+  shadow.position.x=robot.position.x;shadow.position.z=robot.position.z;
+  ctl.update();renderer.render(scene,cam);
+  if(sel){let m=pickables.find(x=>x.userData.id===sel);m.getWorldPosition(tmp);tmp.project(cam);
+    const r=view.getBoundingClientRect();tagEl.style.display=tmp.z<1?'block':'none';
+    tagEl.textContent=P[sel].n;tagEl.style.left=((tmp.x+1)/2*r.width)+'px';tagEl.style.top=((1-tmp.y)/2*r.height)+'px';}
+  requestAnimationFrame(tick);
+}
+tick();
+}
+}
+</script>
+</body>
+</html>
