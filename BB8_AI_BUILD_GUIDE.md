@@ -199,7 +199,9 @@ The first run downloads the speech model and the person detector (a few hundred 
 python bb8_brain.py --calibrate
 ```
 
-It prints your "box height" (for example `0.52`). Put that number in `TARGET_BOX_H` at the top of `bb8_brain.py`. Bigger means BB-8 stays closer to you.
+It prints your "box height" (for example `0.52`). Put that number in `TARGET_BOX_H` (inside `FOLLOW_DEFAULTS`) at the top of `bb8_brain.py`. Bigger means BB-8 stays closer to you. This is only the starting value: BB-8 fine-tunes it over time (section 8½). If you change a starting value after BB-8 has already learned, delete the `"tuning"` part of `bb8_memory/memory.json` so it starts again from your new numbers.
+
+**Introduce yourself (once per person):** stand about 1 m away, face the eye and say "BB-8, this is *your name*". It takes 5 photos of your face and remembers you. Only introduce people who agree.
 
 **Voice commands** (start with "BB-8, …"):
 
@@ -212,6 +214,11 @@ It prints your "box height" (for example `0.52`). Put that number in `TARGET_BOX
 | "be cute" / "let's play" | Cute mode on (it's on by default) + a happy spin |
 | "calm down" / "be quiet" | Cute mode off: no random moves or chirps |
 | "go to sleep" / "wake up" | Sleepy mode on / off |
+| "this is Maria" / "my name is Maria" | Learns that face (person must be facing it, alone, about 1 m away) |
+| "who am I?" / "who is this?" | Says who it sees and how close friends you are |
+| "forget Maria" | Deletes Maria's face and friendship |
+| "how are you?" | Tells you its mood |
+| "how was your day?" / "what have you learned?" | Answers from its memory |
 | "goodbye" | Stops and closes the program |
 
 ---
@@ -242,13 +249,39 @@ Every number above is a setting at the top of `bb8_brain.py`.
 
 ---
 
+## 8½. How it learns and gets more like a real companion
+
+BB-8 doesn't retrain an AI model. It does what real robots do: **remembers**, **measures its own mistakes and adjusts**, and **builds a personality from experience**. Everything it learns is in one folder, `brain/bb8_memory/`, on your computer. Delete that folder to make it forget everything. It is in `.gitignore`, so it never goes to GitHub.
+
+**1. Memory** ([`memory.py`](brain/memory.py))
+- Every event goes into `events.jsonl`: who it saw, what it found and where, when it lost you, what you asked.
+- **Where things usually are:** every time it finds something it saves the spot ("on the couch"). Next time it says "Last time your keys were on the couch, let me look" and tells Claude to check there first.
+- **Routines:** it counts which hours people are around, so it knows when you usually come home.
+- **Nightly reflection:** once a day (while idle, if at least 10 things happened), Claude reads the day's log and rewrites a short list of at most 10 **lessons** ("Keys are usually on the couch in the morning", "I lose people in the dark hallway") and a **diary** entry. Those lessons are added to every later question it asks Claude, so its answers keep improving. This costs a few cents a day.
+
+**2. Follow-me that learns from its mistakes** ([`tuner.py`](brain/tuner.py))
+- After every follow session of 30 s or more, it scores itself: how often it **lost you** (and whether you slipped out the side or got away ahead), how much it **zig-zagged**, and how much of the time it was **too close**. Lower is better.
+- It then runs a small experiment: it changes **one** setting by one small step aimed at the biggest problem (lost you out the side → turn faster; zig-zag → turn more gently; got away ahead → speed up sooner; too close → stop farther away).
+- It keeps that setting for the next 2 sessions. If the score got at least 5% better it **keeps** it and says "I think I'm getting better at following you!". If not, it **puts the old value back** and doesn't try that change again for 5 sessions.
+- Every setting has hard limits (for example top speed never goes over 100 of 255), so it can never tune itself into something unsafe. The settings it uses now and its score history are in `memory.json` under `"tuning"`.
+
+**3. Faces, friends and moods** ([`people.py`](brain/people.py))
+- **Faces:** recognition runs only on your computer, with OpenCV's small YuNet and SFace models (downloaded once, about 40 MB). It saves number lists that describe each face, not photos, in `bb8_memory/faces.npz`. While following, it checks the face every 2 s so it follows **you**, not whoever walks past.
+- **Friendship:** each person has a score from 10 to 100. It goes up when you play with it, talk to it, or let it follow you, and fades slowly if you ignore it. New friend → a "Hi Maria." Friend → "Hello, Maria!". Best friend (70+) → a happy spin and "I missed you!".
+- **Mood:** happiness and energy. Playing and finding things make it happier; being alone makes it a little lonely (purple light). Following uses energy; sleeping restores it; at night it's always a bit sleepy. More energy means more little moves, happy means more spins and wiggles, and lonely means more looking around.
+
+**Privacy:** face data and memory stay on your computer. Only the nightly summary text and the photos for "find" and "read" go to Claude. "BB-8, forget *name*" deletes a person; deleting `bb8_memory/` deletes everything.
+
+---
+
 ## 9. Testing order (do it in this order)
 
 1. **Head on USB only, open on the bench**: `/capture` photo looks right? `/beep` audible? Then fix focus, angle and speaker holes **before** closing.
 2. **Close the head**, run on battery: still connects to Wi-Fi?
 3. **Ball only**: run `python -c "from spherov2 import scanner; print(scanner.find_BB8())"` to confirm Bluetooth works.
 4. **Full system on the floor**: "BB-8, what do you see?" first, then "BB-8, find my keys".
-5. **Follow-me in a clear room**: run `--calibrate` first. Then "BB-8, follow me" and walk slowly. If it zig-zags, lower `TURN_GAIN`. If it's sluggish, raise `SPEED_GAIN`. Keep it on one floor, away from stairs.
+5. **Follow-me in a clear room**: run `--calibrate` first. Then "BB-8, follow me" and walk slowly. If it's very bad at first (wild zig-zag, or barely moves), fix the starting value by hand (lower `TURN_GAIN` / raise `SPEED_GAIN`). Small problems it fixes itself over about 10–20 sessions. Keep it on one floor, away from stairs.
+7. **Learning**: introduce yourself, then check `brain/bb8_memory/memory.json` after a day of use: you should see item locations, `"tuning"` history and, after the first reflection, `"lessons"`.
 6. **Balance test**: repeat the coin-test drives (hard turns, stops, rug edge) with the finished head. If it falls off, it's too heavy or off-center: re-center the battery, go lighter, or move to Plan A+.
 
 ---
@@ -262,6 +295,9 @@ Every number above is a setting at the top of `bb8_brain.py`.
 | BB-8 not found | Close the Sphero app on your phone; take BB-8 off the charger; move closer; on Mac allow Bluetooth for Terminal in System Settings → Privacy |
 | Wake word misses | Speak louder/closer, or make the mic hole bigger (1.5 mm); try `WHISPER_MODEL = "small"` |
 | Head falls off | Re-run the coin test math: smaller battery, battery lower and centered, shorter wires, or Plan A+ magnets |
+| Face recognition is off | The model download failed. Download the two `.onnx` files named in [`people.py`](brain/people.py) into `brain/bb8_memory/models/` |
+| Doesn't recognize me | Re-introduce yourself in better light, facing the eye ("BB-8, this is …" adds more photos) |
+| It learned something wrong | Edit or delete the line in `bb8_memory/memory.json` (lessons, items), or delete the whole folder |
 | Head dies quickly | The camera and Wi-Fi draw ~150–250 mA, so expect 1–2 h from 300 mAh. Recharge over USB-C |
 
 ## 11. Safety
@@ -269,6 +305,7 @@ Every number above is a setting at the top of `bb8_brain.py`.
 - **LiPo batteries**: never puncture, short or over-bend them. Charge only while you're around. If one swells, stop using it.
 - Unplug the battery before soldering.
 - The camera sends photos to the AI service only when you give a command. It doesn't stream all the time. Still, tell people in your home it has a camera.
+- Face recognition: only introduce people who agree, and say "forget *name*" if someone asks. Don't share your `bb8_memory/` folder.
 
 ## 12. Ideas for later
 

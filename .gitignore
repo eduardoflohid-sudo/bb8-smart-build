@@ -1,0 +1,7 @@
+# BB-8's memory and saved faces are private: never push them
+brain/bb8_memory/
+*.npz
+__pycache__/
+*.pyc
+yolo*.pt
+.DS_Store
