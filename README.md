@@ -20,7 +20,7 @@ New parts: XIAO ESP32S3 Sense (camera + microphone + Wi-Fi), MAX98357A amplifier
 | [`head_firmware/head_firmware.ino`](head_firmware/head_firmware.ino) | Arduino code for the XIAO ESP32S3 Sense in the head: camera, always-on mic, speaker, chirps, mood LED |
 | [`brain/bb8_brain.py`](brain/bb8_brain.py) | Python "brain" for your computer: voice commands, follow me, cute mode, Claude vision, Bluetooth driving |
 | [`brain/memory.py`](brain/memory.py) | Memory: event log, where things usually are, daily routine, nightly lessons and diary |
-| [`brain/tuner.py`](brain/tuner.py) | Follow-me that learns from its mistakes: scores each session, tries one small change, keeps or reverts it |
+| [`brain/tuner.py`](brain/tuner.py) | Follow-me that learns from its mistakes: counts zig-zags, losses and closeness each session and nudges the setting each mistake points to, with hard limits and a go-back-to-best safety net |
 | [`brain/people.py`](brain/people.py) | Face recognition (on your computer only), friendships and moods |
 
 **Start with the build guide.** Do the coin test (section 2½) before ordering parts.

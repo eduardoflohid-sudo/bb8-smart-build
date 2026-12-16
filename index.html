@@ -70,6 +70,28 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var
 .bar i{display:block;height:14px;border-radius:7px;background:var(--or)}
 .bar span:last-child{text-align:right;font-weight:600}
 .note{font-size:13px;color:var(--mute)}
+.learn{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px}
+.learn article{background:var(--card);border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.learn article.lw{grid-column:1/-1}
+.lrow{display:flex;flex-wrap:wrap;gap:8px}
+.lrow button{min-height:40px;font-size:14px}
+.lrow button.go{background:var(--or);border-color:var(--or);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+#lchart{width:100%;height:auto;aspect-ratio:720/230;background:var(--bg);border-radius:12px;display:block}
+.lstat{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.lstat div{background:var(--bg);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--mute)}
+.lstat b{display:block;font:700 22px Saira,Inter,sans-serif;color:var(--ink)}
+.llog{margin:0;padding-left:30px;font-size:14px;max-height:190px;overflow:auto}
+.llog li{margin-bottom:3px}
+.say{background:var(--bg);border-radius:12px;padding:12px 14px;min-height:48px;display:flex;gap:10px;align-items:center}
+.say i{flex:none;width:14px;height:14px;border-radius:50%;background:var(--c,#2f7de1);box-shadow:0 0 10px var(--c,#2f7de1)}
+.meter{display:grid;grid-template-columns:96px minmax(0,1fr) 92px;gap:10px;align-items:center;font-size:14px;margin-bottom:6px}
+.meter s{display:block;height:12px;border-radius:6px;background:var(--bg);overflow:hidden;text-decoration:none}
+.meter s i{display:block;height:100%;background:var(--or);border-radius:6px;transition:width .4s}
+.meter span:last-child{color:var(--mute)}
+.mem{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:14px}
+.mem dt{color:var(--mute)}.mem dd{margin:0}.mem ul{margin:0;padding-left:18px}
+@media(max-width:860px){.learn{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}#view{height:62vh}}
 @media(max-width:480px){.bar{grid-template-columns:110px minmax(0,1fr) 46px}}
 </style>
@@ -108,6 +130,39 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var
   <h2>What it will do</h2>
   <p>Your Mac or a Raspberry Pi is the brain. The head sends what it sees and hears over Wi-Fi, and the brain drives the stock ball over Bluetooth. Press play to watch each behavior in the model.</p>
   <div class="beh" id="beh"></div>
+</div></section>
+
+<section class="band" style="padding-top:0" id="learn"><div class="wrap">
+  <h2>It learns from experience</h2>
+  <p>BB-8 doesn't retrain an AI model. Like real robots, it remembers what happens, measures its own mistakes and adjusts, and builds friendships and moods. Everything it learns stays in one folder on your computer. These demos run the same rules as the brain code.</p>
+  <div class="learn">
+    <article class="lw">
+      <h3>1 · Follow-me that learns from its mistakes</h3>
+      <p>After each follow session BB-8 counts its mistakes and nudges a setting one small step, like a thermostat. Zig-zagging means turn more gently. Losing you out the side means turn harder. Getting too close means speed up more gently. Falling behind means speed up sooner. Hard limits keep it safe, and it goes back to its best settings if things get clearly worse.</p>
+      <p class="note">This uses the same rules as the 3D follow demo, including the 0.35 s it takes a photo to reach the brain. To show learning, it starts from a twitchy first guess: turn strength 0.85 (the normal default is 0.6). Every run walks a different random path.</p>
+      <div class="lrow"><button id="lgo" class="go">Teach it: 12 follow sessions</button><button id="lbefore">Watch it follow: before</button><button id="lafter" disabled>Watch it follow: after</button></div>
+      <canvas id="lchart" width="720" height="230" role="img" aria-label="Mistake score for each follow session"></canvas>
+      <div class="lstat" id="lstat"></div>
+      <ol class="llog" id="llog" aria-live="polite"></ol>
+    </article>
+    <article>
+      <h3>2 · Friends and moods</h3>
+      <p>It recognizes faces (on your computer only), and each person has a friendship score. Its mood changes what it does: happy means more spins, tired means fewer moves.</p>
+      <div class="lrow" id="fbtns">
+        <button data-f="home">Alex (you) comes home</button><button data-f="play">Play together</button><button data-f="maria">Maria comes home</button>
+        <button data-f="ignore">Ignore it all day</button><button data-f="sleep">Night: sleep</button><button data-f="sam">"BB-8, this is Sam"</button>
+      </div>
+      <div class="say" id="fsay"><i></i><span>Press a button to see how BB-8 reacts.</span></div>
+      <div id="friends"></div>
+    </article>
+    <article>
+      <h3>3 · Memory and nightly lessons</h3>
+      <p>It remembers where things turn up. Once a day, Claude reads the day's log and writes a few short lessons plus a diary entry. Those lessons go into every later question.</p>
+      <div class="lrow"><button id="mfind">"BB-8, find my keys"</button><button id="mnight">Night: think about the day</button><button id="mforget">Forget everything</button></div>
+      <div class="say" id="msay"><i></i><span>Ask it to find your keys a few times.</span></div>
+      <dl class="mem" id="mem"></dl>
+    </article>
+  </div>
 </div></section>
 
 <section class="band stockband"><div class="wrap">
@@ -197,6 +252,194 @@ const B=[
  {id:'read',t:'Read it to me',steps:['"BB-8, what does this say?"','Tips back to look up at what you\'re holding.','The AI reads the label, letter or expiry date.','Says the answer out loud through its speaker.']}
 ];
 $('#beh').innerHTML=B.map(b=>`<article><h3>${b.t}</h3><ol>${b.steps.map(s=>`<li>${s}</li>`).join('')}</ol><button data-b="${b.id}">Play in 3D</button></article>`).join('');
+
+// ---------------- learning demos: same rules as brain/tuner.py and brain/people.py ----------------
+const hook={follow:null,play:null};
+const escL=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lev=[];                                    // this page's "event log", used by the nightly lessons
+// LEARN-CORE START
+function rng(seed){let s=seed>>>0||1;return()=>(s=(s*1664525+1013904223)>>>0)/4294967296;}
+// One follow session without graphics: same follow rules and 0.35 s photo delay as the 3D demo.
+function simSession(P,seed,secs=60,LAG=0.35,DASH=0.08){
+  const r=rng(seed),U=10,TRUE_H=0.55,FOV=33,HZ=6,dt=1/30;
+  const bot={x:0,z:0,rot:0,yaw:0,v:0,vc:0},per={x:0,z:20,tx:0,tz:20,pause:0,fast:false},hist=[];
+  let t=0,ctlT=0,last=0,lastTurn=-1,nextSearch=0,lostRep=false,track=null;
+  let frames=0,close=0,zig=0,side=0,far=0,lastSign=0,lastTurnT=-9;
+  function pick(){
+    if(r()<DASH){const f=bot.rot;per.tx=bot.x-Math.sin(f)*16+Math.cos(f)*5;per.tz=bot.z-Math.cos(f)*16-Math.sin(f)*5;per.fast=true;per.pause=1;return;}
+    const a=r()*Math.PI*2,d=12+r()*22;per.tx=per.x+Math.sin(a)*d;per.tz=per.z+Math.cos(a)*d;per.fast=false;per.pause=r()*2;}
+  pick();
+  for(;t<secs;t+=dt){
+    const dx=per.tx-per.x,dz=per.tz-per.z,d=Math.hypot(dx,dz);
+    if(d>0.2){const s=Math.min(d,(per.fast?12:3.5)*dt);per.x+=dx/d*s;per.z+=dz/d*s;}
+    else if(per.pause>0)per.pause-=dt;else pick();
+    hist.push([per.x,per.z,bot.x,bot.z,bot.rot]);const o=hist[Math.max(0,hist.length-1-Math.round(LAG/dt))];
+    ctlT+=dt;
+    if(ctlT>=1/HZ){ctlT=0;
+      const ddx=o[0]-o[2],ddz=o[1]-o[3],dist=Math.hypot(ddx,ddz);
+      let b=Math.atan2(ddx,ddz)-o[4];b=Math.atan2(Math.sin(b),Math.cos(b));const deg=b*180/Math.PI;
+      if(Math.abs(deg)<FOV&&dist<70){
+        const x=-deg/FOV,h=Math.min(1,TRUE_H*U/Math.max(dist,1));
+        track=[x,h];last=t;lostRep=false;frames++;if(h>P.TARGET+0.15)close++;
+        if(Math.abs(x)>0.08&&t-lastTurn>0.25){bot.yaw+=P.TURN*b;lastTurn=t;
+          const dir=x>0?1:-1;if(lastSign&&dir!==lastSign&&t-lastTurnT<1.0)zig++;lastSign=dir;lastTurnT=t;}
+        const err=P.TARGET-h;let v=err>0.05?Math.min(P.MAXV,Math.max(0,P.GAIN*err)):0;if(Math.abs(x)>0.5)v*=0.4;bot.vc=v;
+      }else{
+        const lost=t-last;
+        if(lost>1){bot.vc=0;if(!lostRep){lostRep=true;if(track){Math.abs(track[0])>0.6?side++:far++;}}}
+        if(lost>15)break;
+        if(lost>3&&t>nextSearch){bot.yaw+=40*Math.PI/180;nextSearch=t+1.2;}
+      }
+    }
+    let dy=bot.yaw-bot.rot;dy=Math.atan2(Math.sin(dy),Math.cos(dy));
+    bot.rot+=Math.sign(dy)*Math.min(Math.abs(dy),Math.PI*1.4*dt);
+    bot.v+=(bot.vc-bot.v)*Math.min(1,dt*4);
+    const step=bot.v/70*9*dt;bot.x+=Math.sin(bot.rot)*step;bot.z+=Math.cos(bot.rot)*step;
+  }
+  const mins=t/60,m={zig:zig/mins,close:close/Math.max(frames,1),side,far,dur:t};
+  m.score=+(3*(side+far)/mins+m.zig+10*m.close).toFixed(2);
+  return m;
+}
+// Same thermostat + safety net as brain/tuner.py
+const TB={TURN:[0.30,0.90],GAIN:[120,260]},TSTEP={TURN:0.05,GAIN:15};
+function tunerNew(P){return{P:Object.assign({},P),hist:[],best:null,said:null};}
+function tunerEnd(T,m){
+  const out={nudges:[],reset:false,said:false};if(m.dur<30)return out;
+  const mean=a=>a.reduce((x,y)=>x+y,0)/a.length,h=T.hist;
+  h.push({score:m.score,P:Object.assign({},T.P),m});
+  if(h.length>=5&&!h.slice(-5).some(x=>x.reset)){
+    const recent=mean(h.slice(-5).map(x=>x.score));
+    if(!T.best||recent<T.best.avg)T.best={P:Object.assign({},T.P),avg:recent};
+    else if(recent>T.best.avg*1.3+1&&(T.P.TURN!==T.best.P.TURN||T.P.GAIN!==T.best.P.GAIN)){
+      Object.assign(T.P,T.best.P);h.slice(-5).forEach(x=>x.reset=true);out.reset=true;return out;}}
+  const nudge=(p,d,why)=>{const o=T.P[p],n=+Math.max(TB[p][0],Math.min(TB[p][1],o+d*TSTEP[p])).toFixed(3);if(n!==o){T.P[p]=n;out.nudges.push({p,o,n,why});}};
+  if(m.zig>3)nudge('TURN',-1,'zig-zagged '+m.zig.toFixed(1)+' times a minute');
+  else if(m.side&&m.zig<2.2)nudge('TURN',1,'lost you out the side '+m.side+'×');
+  if(m.close>0.15)nudge('GAIN',-1,'too close '+Math.round(m.close*100)+'% of the time');
+  else if(m.far&&m.close<0.05)nudge('GAIN',1,'fell behind '+m.far+'×');
+  if(h.length>=6){const ref=T.said||mean(h.slice(0,3).map(x=>x.score)),now=mean(h.slice(-3).map(x=>x.score));
+    if(now<ref*0.8){T.said=now;out.said=true;}}
+  return out;}
+// LEARN-CORE END
+
+{
+const START={TURN:0.85,GAIN:180,TARGET:0.55,MAXV:70},NAME={TURN:'turn strength',GAIN:'speed-up strength'};
+const chart=$('#lchart'),cx=chart.getContext('2d');
+let T=null,running=false,learned=null,test=null;
+const avgOf=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+function col(v){return getComputedStyle(document.body).getPropertyValue(v).trim()||'#888';}
+function drawChart(){
+  const W=chart.width,H=chart.height,pad={l:40,r:12,t:16,b:30},n=12,h=T?T.hist:[];
+  cx.clearRect(0,0,W,H);
+  const ink=getComputedStyle(document.body).color,mute=col('--mute');
+  const top=Math.max(20,...h.map(x=>x.score))*1.1,y=v=>pad.t+(1-Math.min(v,top)/top)*(H-pad.t-pad.b);
+  const bw=(W-pad.l-pad.r)/n;
+  const k=Math.min(2,720/Math.max(chart.clientWidth||720,1)),fs=Math.round(13*k);pad.l=14+fs*2;pad.b=16+fs;pad.t=8+fs;pad.r=4+fs;
+  cx.font=fs+'px Inter,sans-serif';cx.fillStyle=mute;cx.strokeStyle=mute;cx.globalAlpha=0.35;
+  for(let v=0;v<=top;v+=top>40?20:5){cx.beginPath();cx.moveTo(pad.l,y(v));cx.lineTo(W-pad.r,y(v));cx.stroke();}
+  cx.globalAlpha=1;for(let v=0;v<=top;v+=top>40?20:5)cx.fillText(String(v),6,y(v)+4);
+  cx.fillText('Session',W/2-24,H-4);
+  h.forEach((x,i)=>{cx.fillStyle=x.reset?'#c8402a':'#e3641c';const bx=pad.l+i*bw+bw*0.18;cx.fillRect(bx,y(x.score),bw*0.64,y(0)-y(x.score));
+    cx.fillStyle=mute;cx.fillText(String(i+1),bx+bw*0.32-4,H-pad.b+fs);});
+  if(h.length>1){cx.strokeStyle=ink;cx.lineWidth=3;cx.beginPath();
+    h.forEach((x,i)=>{const a=avgOf(h.slice(Math.max(0,i-2),i+1).map(z=>z.score)),px=pad.l+i*bw+bw/2;i?cx.lineTo(px,y(a)):cx.moveTo(px,y(a));});cx.stroke();cx.lineWidth=1;}
+  cx.fillStyle=ink;cx.fillText(h.length?(k>1.3?'Mistakes per session · line: average':'Bars: mistake score per session (lower is better) · line: 3-session average'):'Press "Teach it" to start. Lower is better.',pad.l,fs);
+}
+function stats(){
+  const h=T?T.hist:[],P=T?T.P:START;
+    $('#lstat').innerHTML=`<div>Turn strength<b>${P.TURN}</b>started at ${START.TURN}</div><div>Speed-up strength<b>${P.GAIN}</b>started at ${START.GAIN}</div>`+
+    (test?`<div>Before: tested on 30 walks<b>${test[0].toFixed(1)}</b>average mistake score</div><div>After: same 30 walks<b>${test[1].toFixed(1)}</b>${test[1]<test[0]?Math.round((1-test[1]/test[0])*100)+'% fewer mistakes':'no better this time'}</div>`
+     :`<div>Before vs after<b>—</b>tested on the same 30 walks when it finishes</div>`);}
+function testOn30(P){let s=0;for(let i=0;i<30;i++)s+=simSession(P,777000+i).score;return s/30;}
+function logLine(t){const li=document.createElement('li');li.textContent=t;$('#llog').append(li);li.scrollIntoView({block:'nearest'});}
+$('#lgo').addEventListener('click',()=>{
+  if(running)return;running=true;T=tunerNew(START);test=null;$('#llog').innerHTML='';$('#lafter').disabled=true;$('#lgo').disabled=true;
+  const base=Math.floor(Math.random()*1e6);let i=0;
+  (function next(){
+    if(i>=12){running=false;learned=Object.assign({},T.P);$('#lgo').disabled=false;$('#lgo').textContent='Teach it again (new paths)';$('#lafter').disabled=false;
+      test=[testOn30(START),testOn30(learned)];stats();
+      logLine(`Done. It settled on turn strength ${T.P.TURN} and speed-up strength ${T.P.GAIN}. On the same 30 test walks: ${test[0].toFixed(1)} mistakes before, ${test[1].toFixed(1)} after. (Single sessions are noisy: how you happen to walk matters a lot.)`);lev.push({k:'tuned',P:learned,first:avgOf(T.hist.slice(0,3).map(x=>x.score)),last:avgOf(T.hist.slice(-3).map(x=>x.score))});return;}
+    const m=simSession(T.P,base+i),out=tunerEnd(T,m);i++;
+    let line=`Session ${i}: mistake score ${m.score.toFixed(1)} (zig-zags ${m.zig.toFixed(1)}/min, lost you ${m.side+m.far}×).`;
+    if(out.reset)line+=' Clearly worse than its best: going back to its best settings.';
+    out.nudges.forEach(n=>line+=` It ${n.why} → ${NAME[n.p]} ${n.o} → ${n.n}.`);
+    if(!out.nudges.length&&!out.reset)line+=' No change needed.';
+    if(out.said)line+=' BB-8: "I think I\'m getting better at following you!"';
+    logLine(line);drawChart();stats();
+    setTimeout(next,reduceMotion?0:420);})();
+});
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('#lbefore').addEventListener('click',()=>hook.follow&&hook.follow(START,'Before learning'));
+$('#lafter').addEventListener('click',()=>learned&&hook.follow&&hook.follow(learned,'After learning'));
+drawChart();stats();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawChart);addEventListener('resize',drawChart);
+
+// ---- friends and moods (people.py Persona) ----
+const ps={bonds:{Alex:30,Maria:65},happiness:0.6,energy:0.7};
+const level=n=>{const b=ps.bonds[n]??10;return b>=70?'best friend':b>=35?'friend':'new friend';};
+const cheer=a=>ps.happiness=Math.max(0,Math.min(1,ps.happiness+a));
+const interact=(n,pts)=>{if(n)ps.bonds[n]=Math.min(100,(ps.bonds[n]??10)+pts);cheer(pts*0.01);};
+const pickOne=a=>a[Math.floor(Math.random()*a.length)];
+function feeling(){const h=ps.happiness,e=ps.energy;
+  return `I'm feeling ${h>0.75?'really happy':h>0.55?'happy':h>0.4?'okay':'a little lonely'} and ${e>0.7?'full of energy':e<0.35?'a bit tired':'ready to play'}.`;}
+function greet(n){const b=ps.bonds[n]??10;let words,big=false;
+  if(b>=70){words=pickOne([`${n}! You're back!`,`Yay, ${n}!`,`I missed you, ${n}!`]);big=true;}
+  else if(b>=35)words=pickOne([`Hi ${n}!`,`Hello, ${n}!`]);else words=`Hi ${n}.`;
+  interact(n,2);lev.push({k:'greeted',n});return [words,big];}
+function sayF(text,c){$('#fsay').innerHTML=`<i style="--c:${c}"></i><span>${escL(text)}</span>`;}
+function renderF(){
+  const m=(l,v,t)=>`<div class="meter"><span>${l}</span><s><i style="width:${Math.round(v)}%"></i></s><span>${t}</span></div>`;
+  $('#friends').innerHTML=Object.entries(ps.bonds).sort((a,b)=>b[1]-a[1]).map(([n,b])=>m(escL(n),b,level(n))).join('')+
+    m('Happiness',ps.happiness*100,ps.happiness>0.55?'happy':ps.happiness>0.4?'okay':'lonely')+m('Energy',ps.energy*100,ps.energy>0.7?'lively':ps.energy<0.35?'tired':'ready');}
+const BLUE='#2f7de1',PURPLE='#5a2878',LONELY='#7a4fb0';
+$('#fbtns').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;
+  const f=b.dataset.f;
+  if(f==='home'||f==='maria'){const n=f==='home'?'Alex':'Maria',lv=level(n),[w,big]=greet(n);
+    sayF(`${big?'Happy chirp, spins around. ':'Happy chirp, little wiggle. '}"${w}"  (${n} is its ${lv})`,BLUE);hook.play&&hook.play('cute');}
+  else if(f==='play'){interact('Alex',6);cheer(0.1);ps.energy=Math.max(0.05,ps.energy-0.1);lev.push({k:'played',n:'Alex'});
+    sayF(`Follows you around, then a happy spin. Friendship with Alex +6. ${feeling()}`,BLUE);hook.play&&hook.play('cute');}
+  else if(f==='ignore'){ps.happiness+= (0.5-ps.happiness);cheer(-0.05);ps.energy=Math.min(1,ps.energy+0.3);
+    for(const n in ps.bonds)ps.bonds[n]=Math.max(10,ps.bonds[n]-1);lev.push({k:'alone'});
+    sayF(`No one around for hours: it dozes off with a slow chirp. Friendships fade a little. ${feeling()}`,ps.happiness<0.4?LONELY:PURPLE);}
+  else if(f==='sleep'){ps.energy=1;lev.push({k:'slept'});sayF(`Sleeps on its charger. Next morning: ${feeling()}`,PURPLE);}
+  else if(f==='sam'){if(ps.bonds.Sam){sayF('"I already know you, Sam!" Re-introducing just adds more photos of the face.',BLUE);}
+    else{interact('Sam',10);lev.push({k:'met',n:'Sam'});sayF('"Nice to meet you, Sam! Look at my eye for a moment." Takes 5 photos. "Got it. I\'ll remember you, Sam."',BLUE);}}
+  renderF();});
+renderF();
+
+// ---- memory (memory.py) ----
+const items=[],SPOTS=['on the couch','on the couch','on the kitchen counter','on the couch','by the front door'];
+let lessons=[],diary='',finds=0;
+function sayM(text,c){$('#msay').innerHTML=`<i style="--c:${c||BLUE}"></i><span>${escL(text)}</span>`;}
+function renderM(){
+  const counts={};items.forEach(s=>counts[s]=(counts[s]||0)+1);
+  $('#mem').innerHTML=`<dt>Things it noticed</dt><dd>${lev.length} events logged on this page</dd>`+
+    `<dt>Where your keys were</dt><dd>${items.length?items.slice().reverse().map(escL).join(' · '):'nothing yet'}</dd>`+
+    `<dt>Lessons</dt><dd>${lessons.length?'<ul>'+lessons.map(l=>`<li>${escL(l)}</li>`).join('')+'</ul>':'none yet (they come at night)'}</dd>`+
+    (diary?`<dt>Diary</dt><dd>${escL(diary)}</dd>`:'');}
+$('#mfind').addEventListener('click',()=>{
+  const where=SPOTS[finds%SPOTS.length],hints=[...new Set(items.slice().reverse())];finds++;
+  const first=hints.length?`"Last time your keys were ${hints[0]}. Let me look." It checks there first. `:'"Looking for your keys." It spins and takes 8 photos. ';
+  sayM(first+`"Your keys are ${where}!"`+(hints.length&&hints[0]===where?' Found them right away.':''));
+  items.push(where);if(items.length>5)items.shift();lev.push({k:'find',where});cheer(0.05);renderF();renderM();hook.play&&hook.play('scan');});
+$('#mnight').addEventListener('click',()=>{
+  if(lev.length<3){sayM('Not much happened yet. Do a few things first, then let it think about the day.');return;}
+  const counts={};items.forEach(s=>counts[s]=(counts[s]||0)+1);const top=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];
+  const out=[];
+  if(top)out.push(`Your keys are usually ${top[0]} (${top[1]} of ${items.length} times). Check there first.`);
+  const g={};lev.filter(e=>e.k==='greeted'||e.k==='played').forEach(e=>g[e.n]=(g[e.n]||0)+1);
+  const fav=Object.entries(g).sort((a,b)=>b[1]-a[1])[0];if(fav)out.push(`${fav[0]} plays with me the most.`);
+  if(lev.some(e=>e.k==='met'))out.push('Sam is new. Greet Sam by name.');
+  const t=lev.filter(e=>e.k==='tuned').pop();if(t)out.push(`Following works better with turn strength ${t.P.TURN}: fewer zig-zags.`);
+  if(lev.some(e=>e.k==='alone'))out.push('Some days no one is home for hours. Save energy then.');
+  lessons=[...new Set([...out,...lessons])].slice(0,10);
+  diary=`Today I ${[top&&'found your keys '+top[0],fav&&'played with '+fav[0],t&&'got better at following'].filter(Boolean).join(', ')||'watched the room'}. Beep boop, good day!`;
+  lev.push({k:'reflected'});
+  sayM('Sleepy chirp. It reads back the day and writes a few lessons and a diary entry. In the real robot Claude writes these from the day\'s log; here they come from what you did on this page.',PURPLE);renderM();});
+$('#mforget').addEventListener('click',()=>{items.length=0;lessons=[];diary='';finds=0;lev.length=0;
+  sayM('Memory folder deleted. It remembers nothing. (On the real robot: delete brain/bb8_memory/.)',BLUE);renderM();});
+renderM();
+}
 
 if(!window.THREE){cap.textContent='The 3D library could not load. Check your connection and reload.';}
 else{
@@ -384,24 +627,29 @@ const fBtn=document.querySelector('[data-b=follow]');
 function recenter(){const d=V(0,7.5,0).sub(ctl.target);ctl.target.add(d);cam.position.add(d);}
 function followStop(){eyeBox.hidden=true;fBtn.textContent='Play in 3D';person.visible=false;if(mode==='follow'){mode='idle';cap.textContent='Stopped. Play another behavior, or click a part.';}}
 $('#beh').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;
-  const was=mode;followStop();recenter();
-  if(b.dataset.b==='follow'&&was==='follow')return;
-  mode=b.dataset.b;mt=0;setMode('out');ctl.autoRotate=false;
+  if(b.dataset.b==='follow'){FM.TURN=0.6;FM.GAIN=180;FM.label='';}
+  play(b.dataset.b,mode);});
+hook.follow=(P,label)=>{FM.TURN=P.TURN;FM.GAIN=P.GAIN;FM.label=label;play('follow','idle');};
+hook.play=m=>{if(mode!=='follow')play(m,mode,true);};
+function play(m,was,stay){
+  followStop();recenter();
+  if(m==='follow'&&was==='follow')return;
+  mode=m;mt=0;setMode('out');ctl.autoRotate=false;
   robot.position.set(0,R,0);robot.rotation.y=0;person.visible=mode==='follow'||mode==='read';
   if(mode==='read')person.position.set(0,0,5.5);
   if(mode==='follow'){followStart();fBtn.textContent='Stop';}
-  view.scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'});});
+  if(!stay)view.scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'});}
 
 // ---------------- follow-me simulation: same rules as brain/bb8_brain.py ----------------
 // 10 scene units = "1 m". The robot only knows what the camera box tells it.
-const FM={U:10,TARGET:0.55,MAXV:70,GAIN:180,TURN:0.6,DB:0.08,FOV:33,HZ:6};
+const FM={U:10,TARGET:0.55,MAXV:70,GAIN:180,TURN:0.6,DB:0.08,FOV:33,HZ:6,LAG:0.35,label:''};
 const fs={};
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(600,600),new THREE.MeshBasicMaterial({visible:false}));
 floor.rotation.x=-Math.PI/2;scene.add(floor);
 const eyeBox=$('#eyeBox'),eye=$('#eye'),ex=eye.getContext('2d');
 const path=[[4,34,1],[16,46,2],[2,58,0],[-14,52,1.5],['behind'],[-22,36,2],[-4,24,2]];
 function followStart(){
-  Object.assign(fs,{yaw:0,v:0,vc:0,last:0,lastTurn:-1,nextSearch:0,searching:false,ctl:0,t:0,wp:0,pause:0,user:0,x:0,bh:0,seen:false,gave:false,state:'Starting'});
+  Object.assign(fs,{yaw:0,v:0,vc:0,last:0,lastTurn:-1,nextSearch:0,searching:false,ctl:0,t:0,wp:0,pause:0,user:0,x:0,bh:0,seen:false,gave:false,state:'Starting',hist:[],zig:0,lastSign:0,lastTurnT:-9,lostN:0,lostRep:false});
   robot.position.set(0,R,0);robot.rotation.y=0;person.position.set(0,0,20);person.visible=true;eyeBox.hidden=false;nextWp();}
 function nextWp(){
   const w=path[fs.wp++%path.length],f=robot.rotation.y,r=robot.position;
@@ -413,8 +661,11 @@ function movePerson(dt){
   else if(fs.pause>0)fs.pause-=dt;
   else if(fs.t>fs.user)nextWp();}
 function sense(){
-  const p=person.position,r=robot.position,dx=p.x-r.x,dz=p.z-r.z,dist=Math.hypot(dx,dz);
-  let b=Math.atan2(dx,dz)-robot.rotation.y;b=Math.atan2(Math.sin(b),Math.cos(b));
+  // the brain sees a photo that is FM.LAG seconds old (Wi-Fi + person detection)
+  const h=fs.hist;let o=h[0];for(const e of h){if(e[5]<=fs.t-FM.LAG)o=e;else break;}
+  if(!o)return null;
+  const dx=o[0]-o[2],dz=o[1]-o[3],dist=Math.hypot(dx,dz);
+  let b=Math.atan2(dx,dz)-o[4];b=Math.atan2(Math.sin(b),Math.cos(b));
   const deg=b*180/Math.PI;
   return Math.abs(deg)<FM.FOV&&dist<70?{x:-deg/FM.FOV,bh:Math.min(1,FM.TARGET*FM.U/Math.max(dist,1)),b}:null;}
 function control(){
@@ -422,14 +673,16 @@ function control(){
   if(s){
     fs.x=s.x;fs.bh=s.bh;fs.last=fs.t;fs.gave=false;fs.searching=false;
     const turning=Math.abs(s.x)>FM.DB;
-    if(turning&&fs.t-fs.lastTurn>0.25){fs.yaw+=FM.TURN*s.b;fs.lastTurn=fs.t;}
+    if(turning&&fs.t-fs.lastTurn>0.25){fs.yaw+=FM.TURN*s.b;fs.lastTurn=fs.t;
+      const dir=s.x>0?1:-1;if(fs.lastSign&&dir!==fs.lastSign&&fs.t-fs.lastTurnT<1)fs.zig++;fs.lastSign=dir;fs.lastTurnT=fs.t;}
+    fs.lostRep=false;
     const err=FM.TARGET-s.bh;let v=err>0.05?Math.min(FM.MAXV,Math.max(0,FM.GAIN*err)):0;
     if(Math.abs(s.x)>0.5)v*=0.4;
     fs.vc=v;
     fs.state=v>0?(turning?'Following: turning toward you':'Following: rolling closer'):(turning?'Close enough: just turning to face you':'About 1 m away: stopped');
     return;}
   const lost=fs.t-fs.last;
-  if(lost>1)fs.vc=0;
+  if(lost>1){fs.vc=0;if(!fs.lostRep){fs.lostRep=true;fs.lostN++;}}
   if(fs.gave){if(lost>17){fs.gave=false;fs.last=fs.t;fs.state='"BB-8, follow me!" Starting again';}return;}
   if(lost>15){fs.gave=true;fs.state='Gave up: "I lost you." Sad chirp';}
   else if(lost>3){if(fs.t>fs.nextSearch){fs.searching=true;fs.yaw+=40*Math.PI/180;fs.nextSearch=fs.t+1.2;}fs.state='Searching: turning 40° at a time, curious chirp';}
@@ -438,7 +691,7 @@ function physics(dt){
   let dy=fs.yaw-robot.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));
   robot.rotation.y+=Math.sign(dy)*Math.min(Math.abs(dy),Math.PI*1.4*dt);
   fs.v+=(fs.vc-fs.v)*Math.min(1,dt*4);
-  const step=fs.v/FM.MAXV*9*dt;
+  const step=fs.v/70*9*dt;
   robot.position.x+=Math.sin(robot.rotation.y)*step;robot.position.z+=Math.cos(robot.rotation.y)*step;
   shellG.rotation.x+=step/R;}
 function camFollow(dt){
@@ -464,7 +717,10 @@ function drawEye(){
   }else{ex.fillStyle='#ff8a65';ex.fillText('no person in view',12,30);}}
 function readout(){
   const x=fs.seen?(fs.x>=0?'+':'')+fs.x.toFixed(2):'—',h=fs.seen?fs.bh.toFixed(2):'—';
-  cap.innerHTML='<b>'+esc(fs.state)+'</b><br>Left/right '+x+' · Size '+h+' (stops at '+FM.TARGET+') · Speed '+Math.round(fs.vc)+' of '+FM.MAXV+'<br><span class="note">Click the floor to walk somewhere.</span>';}
+  const mins=Math.max(fs.t,1)/60;
+  cap.innerHTML='<b>'+esc(fs.state)+'</b><br>Left/right '+x+' · Size '+h+' (stops at '+FM.TARGET+') · Speed '+Math.round(fs.vc)+' of '+FM.MAXV+
+  '<br>'+(FM.label?'<b>'+esc(FM.label)+'</b> · ':'')+'Turn strength '+FM.TURN+' · Zig-zags '+fs.zig+(fs.t>20?' ('+(fs.zig/mins).toFixed(1)+'/min)':'')+' · Lost you '+fs.lostN+'×'+
+  '<br><span class="note">Click the floor to walk somewhere.</span>';}
 
 // ---------------- loop ----------------
 function size(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
@@ -496,6 +752,7 @@ function tick(){
     mt+=dt;const ph=Math.min(3,Math.floor(mt/DUR[mode]*4));cap.textContent=capT[mode][ph];
     if(mode==='follow'){
       fs.t+=dt;movePerson(dt);fs.ctl+=dt;
+      fs.hist.push([person.position.x,person.position.z,robot.position.x,robot.position.z,robot.rotation.y,fs.t]);if(fs.hist.length>90)fs.hist.shift();
       if(fs.ctl>=1/FM.HZ){fs.ctl=0;control();}
       physics(dt);camFollow(dt);drawEye();readout();
       coneOp=0.18;cone.material.color.setHex(fs.seen?0x38d26b:(fs.searching?0xffa000:0xe3641c));

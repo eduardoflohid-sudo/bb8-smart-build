@@ -1,33 +1,47 @@
 """
 Follow-me that learns from its mistakes.
 
-After every follow session (30 s or longer) BB-8 scores itself:
-  - losses:  how often it lost you (per minute)
-  - zig-zag: how often it turned left, then right, then left again (per minute)
-  - too close: how much of the time you looked much bigger than the stop size
-Lower score = better.
+During every follow session (30 s or longer) BB-8 counts its own mistakes:
+  - zig-zag:   turned left, then right, then left again within a second (turning too hard)
+  - lost out the side: you slipped out the edge of the picture (turning too gently)
+  - too close: you looked much bigger than the stop size (speeding up too hard)
+  - fell behind: you got away straight ahead (speeding up too gently)
 
-Then it runs a small experiment: it changes ONE setting by one small step, picked
-from what went wrong, and uses that for the next 2 sessions. If those scored at
-least 5% better, it keeps the change. If not, it puts the old value back and
-won't try that same change again for the next 5 sessions.
-Every setting has hard limits, so it can never tune itself into anything unsafe.
+After the session it nudges the setting each mistake points to, one small step,
+like a thermostat: too much zig-zag -> turn a bit more gently; lost you out the
+side without zig-zagging -> turn a bit harder. Over about 10 sessions it settles
+where those mistakes balance out for your home and the way you walk.
+
+Why not "try a change and compare scores"? Tested in the simulation, a session's
+score swings a lot depending on how you happened to walk, far more than one small
+change improves it, so comparing scores mostly measured luck. The mistakes above
+point straight at the setting to fix, so they work with much less data.
+
+Safety: every setting has hard limits. It also remembers the settings with the
+best average so far, and goes back to them if the last 5 sessions are clearly worse.
 """
 
 import time
 
 BOUNDS = {"TURN_GAIN": (0.30, 0.90), "SPEED_GAIN": (120, 260),
           "TARGET_BOX_H": (0.40, 0.70), "FOLLOW_MAX_SPEED": (40, 100)}   # 100 = hard safety cap
-STEP = {"TURN_GAIN": 0.05, "SPEED_GAIN": 15, "TARGET_BOX_H": 0.03, "FOLLOW_MAX_SPEED": 8}
+STEP = {"TURN_GAIN": 0.05, "SPEED_GAIN": 15}
 MIN_SESSION_S = 30
-TRIAL_SESSIONS = 2
-SKIP_FAILED = 5                    # after a failed experiment, don't retry it for 5 sessions
-GOOD_ENOUGH = 0.5                  # below this score there's nothing worth fixing
+ZIG_HIGH = 3.0        # zig-zags per minute above this = turning too hard
+ZIG_LOW = 2.2         # below this, losing you out the side = turning too gently
+CLOSE_HIGH = 0.15     # more than 15% of the time too close = speeding up too hard
+CLOSE_LOW = 0.05
+WINDOW = 5            # sessions averaged for the safety net
+WORSE = 1.3           # 30% worse (and at least 1 point) than the best average -> go back to the best settings
 
 
 def _clamp(p, v):
     lo, hi = BOUNDS[p]
     return round(max(lo, min(hi, v)), 3)
+
+
+def _mean(xs):
+    return sum(xs) / len(xs)
 
 
 class FollowTuner:
@@ -37,10 +51,9 @@ class FollowTuner:
         self.s.setdefault("params", dict(defaults))
         for k, v in defaults.items():
             self.s["params"].setdefault(k, v)
-        self.s.setdefault("best_score", None)
-        self.s.setdefault("trial", None)
         self.s.setdefault("history", [])
-        self.s.setdefault("cooldown", {})  # experiments that failed recently: "TURN_GAIN-" -> sessions left
+        self.s.setdefault("best", None)    # {"params": ..., "avg": ...}
+        self.s.setdefault("said_at", None)
         self.t0 = None
 
     @property
@@ -76,13 +89,13 @@ class FollowTuner:
         if self.t0 is None:
             return
         if abs(last_x) > 0.6:
-            self.lost_side += 1            # slipped out the side: turning too slowly
+            self.lost_side += 1            # slipped out the side
         else:
-            self.lost_far += 1             # got away ahead: rolling too slowly
+            self.lost_far += 1             # got away ahead
 
-    # ---------- after the session: score, judge the experiment, maybe start a new one ----------
+    # ---------- after the session ----------
     def end(self):
-        """Returns a short sentence BB-8 can say when it keeps an improvement, else None."""
+        """Returns a short sentence BB-8 can say when it has clearly improved, else None."""
         if self.t0 is None:
             return None
         dur = time.time() - self.t0
@@ -90,71 +103,61 @@ class FollowTuner:
         if dur < MIN_SESSION_S:
             return None
         mins = dur / 60
-        m = {"loss_pm": (self.lost_side + self.lost_far) / mins, "zig_pm": self.zig / mins,
-             "close_frac": self.close / max(self.frames, 1), "side": self.lost_side, "far": self.lost_far}
-        score = round(3 * m["loss_pm"] + m["zig_pm"] + 10 * m["close_frac"], 3)
-        self.s["history"].append({"t": round(time.time()), "dur": round(dur), "score": score,
-                                  **{k: round(v, 3) for k, v in m.items()}, "params": dict(self.params)})
-        del self.s["history"][:-50]
+        zig_pm = self.zig / mins
+        close = self.close / max(self.frames, 1)
+        score = round(3 * (self.lost_side + self.lost_far) / mins + zig_pm + 10 * close, 3)
+        h = self.s["history"]
+        h.append({"t": round(time.time()), "dur": round(dur), "score": score, "zig_pm": round(zig_pm, 2),
+                  "close": round(close, 3), "side": self.lost_side, "far": self.lost_far,
+                  "params": dict(self.params)})
+        del h[:-60]
         self.log("follow_score", score=score, minutes=round(mins, 1))
 
-        said = None
-        trial = self.s["trial"]
-        if trial:
-            trial["scores"].append(score)
-            if len(trial["scores"]) >= TRIAL_SESSIONS:
-                avg = sum(trial["scores"]) / len(trial["scores"])
-                base = self.s["best_score"]
-                p = trial["param"]
-                if base is None or avg < base * 0.95:
-                    self.s["best_score"] = avg
-                    self.log("tuner_keep", param=p, old=trial["old"], new=trial["new"], score=round(avg, 3), was=base)
-                    said = "I think I'm getting better at following you!"
-                else:
-                    self.params[p] = trial["old"]
-                    sign = "+" if trial["new"] > trial["old"] else "-"
-                    self.s["cooldown"][p + sign] = SKIP_FAILED   # don't retry this for a while
-                    self.log("tuner_revert", param=p, back_to=trial["old"], score=round(avg, 3), best=base)
-                self.s["trial"] = None
-        else:
-            b = self.s["best_score"]
-            self.s["best_score"] = score if b is None else round(0.7 * b + 0.3 * score, 3)
+        # safety net: remember the best settings, go back if things got clearly worse
+        if len(h) >= WINDOW and not any(x.get("reset") for x in h[-WINDOW:]):   # 5 fresh sessions after a reset
+            recent = _mean([x["score"] for x in h[-WINDOW:]])
+            best = self.s["best"]
+            if best is None or recent < best["avg"]:
+                self.s["best"] = {"params": dict(self.params), "avg": round(recent, 3)}
+            elif recent > best["avg"] * WORSE + 1.0 and self.params != best["params"]:
+                self.log("tuner_reset", back_to=best["params"], recent=round(recent, 2), best=best["avg"])
+                self.s["params"].update(best["params"])
+                for x in h[-WINDOW:]:
+                    x["reset"] = True          # don't let these sessions trigger it again
+                return None
 
-        cd = self.s["cooldown"]
-        for k in list(cd):
-            cd[k] -= 1
-            if cd[k] <= 0:
-                del cd[k]
-        if self.s["trial"] is None and score > GOOD_ENOUGH:
-            self._new_trial(m)
-        return said
+        # thermostat: nudge what the mistakes point to
+        if zig_pm > ZIG_HIGH:
+            self._nudge("TURN_GAIN", -1, "zig-zag")
+        elif self.lost_side and zig_pm < ZIG_LOW:
+            self._nudge("TURN_GAIN", +1, "lost you out the side")
+        if close > CLOSE_HIGH:
+            self._nudge("SPEED_GAIN", -1, "got too close")
+        elif self.lost_far and close < CLOSE_LOW:
+            self._nudge("SPEED_GAIN", +1, "fell behind")
 
-    def _new_trial(self, m):
-        parts = {"side": 3 * m["side"], "far": 3 * m["far"], "zig": m["zig_pm"], "close": 10 * m["close_frac"]}
-        fixes = {"side": ("TURN_GAIN", +1), "far": ("SPEED_GAIN", +1),
-                 "zig": ("TURN_GAIN", -1), "close": ("TARGET_BOX_H", -1)}
-        for worst in sorted(parts, key=parts.get, reverse=True):   # biggest problem first
-            if parts[worst] <= 0:
-                return
-            p, direction = fixes[worst]
-            if worst == "far" and self.params["SPEED_GAIN"] >= BOUNDS["SPEED_GAIN"][1]:
-                p = "FOLLOW_MAX_SPEED"     # already accelerating hard: allow a bit more top speed
-            old = self.params[p]
-            new = _clamp(p, old + direction * STEP[p])
-            if new != old and p + ("+" if direction > 0 else "-") not in self.s["cooldown"]:
-                break                      # found an experiment worth trying
-        else:
-            return
-        self.params[p] = new
-        self.s["trial"] = {"param": p, "old": old, "new": new, "scores": [], "why": worst}
-        self.log("tuner_try", param=p, old=old, new=new, because=worst)
+        # say so once it's clearly better than when it started (or than the last time it said so)
+        if len(h) >= 6:
+            ref = self.s["said_at"] or _mean([x["score"] for x in h[:3]])
+            now_avg = _mean([x["score"] for x in h[-3:]])
+            if now_avg < ref * 0.8:
+                self.s["said_at"] = now_avg
+                return "I think I'm getting better at following you!"
+        return None
+
+    def _nudge(self, p, direction, why):
+        old = self.params[p]
+        new = _clamp(p, old + direction * STEP[p])
+        if new != old:
+            self.params[p] = new
+            self.log("tuner_nudge", param=p, old=old, new=new, because=why)
 
     def summary(self):
         h = self.s["history"]
         if len(h) < 2:
             return "Not enough follow sessions yet to measure progress."
-        first = sum(x["score"] for x in h[:3]) / min(3, len(h))
-        last = sum(x["score"] for x in h[-3:]) / min(3, len(h))
+        first = _mean([x["score"] for x in h[:3]])
+        last = _mean([x["score"] for x in h[-3:]])
         trend = "better" if last < first * 0.9 else "worse" if last > first * 1.1 else "about the same"
         return (f"Follow sessions: {len(h)}. Mistake score went from {first:.2f} to {last:.2f} ({trend}). "
                 f"Current settings: {self.params}.")
