@@ -1,0 +1,18 @@
+{
+  "schema": "project-status/v1",
+  "project": "bb8-smart-build",
+  "updated": "2026-12-16",
+  "phase": {"current": 0, "name": "Discovery and feasibility", "gate": "waiting_on_owner"},
+  "robot": {"model": "Sphero BB-8 R001", "confidence": "high", "source": "charger label R001WC read by owner", "physically_verified": false},
+  "strategy": {"selected": "A then B (staged)", "status": "proposed, needs owner approval", "record": "docs/decisions/ADR-0001-retrofit-strategy.md"},
+  "blockers": [
+    "Owner photos, weights and measurements (docs/phase0/PHASE0_REPORT.md section 3)",
+    "Owner decision: droid-beeps-only vs optional speech mode"
+  ],
+  "tests": {
+    "simulated": {"passed": 42, "failed": 0, "suite": "brain logic with stubbed hardware"},
+    "hardware": {"passed": 0, "failed": 0, "note": "no physical tests yet"}
+  },
+  "safety": {"hardware_estop": false, "software_stop": "designed, not implemented on hardware", "autonomy_level_allowed": 0},
+  "budget": {"spent_usd": 0, "approved_usd": 0}
+}

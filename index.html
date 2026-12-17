@@ -84,6 +84,9 @@ button:disabled{opacity:.45;cursor:default}
 .llog{margin:0;padding-left:30px;font-size:14px;max-height:190px;overflow:auto}
 .llog li{margin-bottom:3px}
 .say{background:var(--bg);border-radius:12px;padding:12px 14px;min-height:48px;display:flex;gap:10px;align-items:center}
+.say em.bp{color:var(--or);font-weight:700;margin-right:6px}
+.say .tr{display:block;color:var(--mute);font-size:14px;margin-top:3px}
+#vbtns button[data-v]{min-width:84px}
 .say i{flex:none;width:14px;height:14px;border-radius:50%;background:var(--c,#2f7de1);box-shadow:0 0 10px var(--c,#2f7de1)}
 .meter{display:grid;grid-template-columns:96px minmax(0,1fr) 92px;gap:10px;align-items:center;font-size:14px;margin-bottom:6px}
 .meter s{display:block;height:12px;border-radius:6px;background:var(--bg);overflow:hidden;text-decoration:none}
@@ -130,6 +133,21 @@ button:disabled{opacity:.45;cursor:default}
   <h2>What it will do</h2>
   <p>Your Mac or a Raspberry Pi is the brain. The head sends what it sees and hears over Wi-Fi, and the brain drives the stock ball over Bluetooth. Press play to watch each behavior in the model.</p>
   <div class="beh" id="beh"></div>
+</div></section>
+
+<section class="band" style="padding-top:0" id="voice"><div class="wrap">
+  <h2>It talks in beeps, not words</h2>
+  <p>Like the real BB-8, it never says a word. It understands you, and answers with droid beeps and body language. Every phrase is made fresh, so it never sounds exactly the same twice. When you really need words (where your keys are, what a label says), a translator page on your phone or Mac shows them, like subtitles in the films.</p>
+  <div class="learn"><article class="lw">
+    <h3>Press a feeling to hear it</h3>
+    <div class="lrow" id="vbtns">
+      <button data-v="happy">Happy</button><button data-v="excited">Excited</button><button data-v="curious">Curious</button><button data-v="sad">Sad</button><button data-v="scared">Scared</button>
+      <button data-v="proud">Proud</button><button data-v="love">Love</button><button data-v="sleepy">Sleepy</button><button data-v="yes">Yes</button><button data-v="no">No</button>
+      <button id="vsound" aria-pressed="true">Sound on</button>
+    </div>
+    <div class="say" id="vsay"><i></i><span>Press a feeling. The model above acts it out too.</span></div>
+    <p class="note">These are the same sounds as <code>brain/droidspeak.py</code>, made in your browser. On the real robot they play through the speaker in the head.</p>
+  </article></div>
 </div></section>
 
 <section class="band" style="padding-top:0" id="learn"><div class="wrap">
@@ -222,13 +240,13 @@ const P={
  cam:{n:'Camera',g:'Head · new',k:'new',d:'BB-8\'s new eye. It sees people to follow, your lost keys, and labels to read.',w:'Right behind the big black eye lens.',s:'OV2640 / OV3660 on a ribbon'},
  mic:{n:'Microphone',g:'Head · new',k:'new',d:'Hears "BB-8, …" commands. It\'s built onto the Sense board.',w:'Board edge, with a hidden 1 mm port under the rim.',s:'Digital PDM mic'},
  amp:{n:'Speaker amplifier',g:'Head · new',k:'new',pl:'A',d:'Turns the board\'s digital audio into sound for the speaker.',w:'Standing against the side wall, low.',s:'MAX98357A mini · about 1 g'},
- spk:{n:'Speaker',g:'Head · new',k:'new',pl:'A',d:'Plays BB-8 chirps and spoken answers.',w:'Facing down into the gap above the ball.',s:'15–20 mm, 8 Ω · about 2 g'},
+ spk:{n:'Speaker',g:'Head · new',k:'new',pl:'A',d:'Plays BB-8\'s beeps and chirps. It never talks, just like the real BB-8.',w:'Facing down into the gap above the ball.',s:'15–20 mm, 8 Ω · about 2 g'},
  lipo:{n:'Head battery',g:'Head · new',k:'new',pl:'A',d:'Powers the head on its own, since no wires can cross the spinning shell. It\'s the heaviest new part, so it goes lowest. It charges through the XIAO\'s USB-C.',w:'Flat on the floor of the head, right over the magnets. Low and centered keeps the head from tipping.',s:'3.7 V, 150–200 mAh with protection · about 4 g'},
  sw:{n:'On/off switch',g:'Head · new',k:'new',pl:'A',d:'Cuts the head battery so it doesn\'t drain on the shelf.',w:'Inside the bottom rim. You reach it by lifting the head off.',s:'Tiny slide switch'},
  rx:{n:'Power receiver coil',g:'Head · new',k:'new',pl:'B',d:'Picks up power beamed up through the shell from the coil on the mast, the same way the ball charges on its stand. It replaces the head battery. A small capacitor rides out bumps.',w:'Flat ring in the head base, around the magnets. The magnets keep it lined up over the transmitter automatically.',s:'5 V, ~600 mA class, 20–25 mm · about 2.5 g'},
  tx:{n:'Power transmitter coil',g:'Ball · new',k:'new',pl:'B',d:'Sends power up through about 3 mm of shell to the head. Its driver board sits on the cart.',w:'Ring under the mast\'s magnet cap, always right under the head.',s:'Expect 40–60% efficiency: about 1.5 W in for 0.8 W out'},
  bbat:{n:'Extra ball battery',g:'Ball · new',k:'new',pl:'B',d:'Powers the head link and the voice board, so the stock battery keeps running the motors. Weight here is cheap: low on the cart it makes BB-8 more stable.',w:'Flat on the cart, centered left-right so BB-8 doesn\'t lean.',s:'3.7 V LiPo, 300–500 mAh · about 6–8 g'},
- vbrd:{n:'Voice board',g:'Ball · new',k:'new',pl:'B',d:'A second tiny Wi-Fi board (XIAO ESP32-C3) with an amplifier. It plays chirps and speech, and switches the head power on and off.',w:'On the cart, beside the stock board.',s:'XIAO ESP32-C3 + MAX98357A · about 3 g'},
+ vbrd:{n:'Voice board',g:'Ball · new',k:'new',pl:'B',d:'A second tiny Wi-Fi board (XIAO ESP32-C3) with an amplifier. It plays BB-8\'s beeps, and switches the head power on and off.',w:'On the cart, beside the stock board.',s:'XIAO ESP32-C3 + MAX98357A · about 3 g'},
  bspk:{n:'Ball speaker',g:'Ball · new',k:'new',pl:'B',d:'Plays sound through the shell. It\'s muffled a little, so test loudness before closing the ball.',w:'Low on the cart, facing the side of the shell.',s:'20 mm, 8 Ω · about 2 g'},
  led:{n:'Mood light',g:'Head · new · optional',k:'new',d:'A tiny RGB LED behind the small eye that glows to show listening, thinking or happy. Good for cute mode.',w:'Behind the small lens.',s:'1 WS2812 mini · under 0.1 g'}
 };
@@ -247,14 +265,81 @@ bars();
 
 const B=[
  {id:'follow',t:'Follow me',steps:['6 times a second the camera sends a small photo, and a person detector draws a box around you.','Box off to one side → turn part of the way toward you. Tiny offsets are ignored, so it doesn\'t wobble.','Box small → you\'re far, roll faster. Box about 0.55 of the photo tall → about 1 m away, stop.','Lost for 1 s → stop. After 3 s → turn 40° at a time to look. After 15 s → give up.','In the demo, click the floor to walk somewhere yourself.']},
- {id:'cute',t:'Be cute',steps:['Says hi with happy chirps when it sees a face.','Wiggles side to side, nods by rocking the ball, and lights its mood LED.','Gets "sleepy" after a while: slow sad chirp, rolls back to its charger area.','Random little moods, so it feels alive and isn\'t scripted.']},
- {id:'scan',t:'Find my stuff',steps:['"BB-8, find my keys."','Spins in place and takes 8 photos, one every 45°.','The AI picks the photo with your keys.','Turns that way, rolls closer, and says where they are.']},
- {id:'read',t:'Read it to me',steps:['"BB-8, what does this say?"','Tips back to look up at what you\'re holding.','The AI reads the label, letter or expiry date.','Says the answer out loud through its speaker.']}
+ {id:'cute',t:'Be cute',steps:['Says hi with happy beeps when it sees a face.','Wiggles side to side, nods by rocking the ball, and lights its mood LED.','Gets "sleepy" after a while: slow sad chirp, rolls back to its charger area.','Random little moods, so it feels alive and isn\'t scripted.']},
+ {id:'scan',t:'Find my stuff',steps:['"BB-8, find my keys."','Spins in place and takes 8 photos, one every 45°.','The AI picks the photo with your keys.','Turns that way, rolls closer and bounces with excited beeps. The translator shows where they are.']},
+ {id:'read',t:'Read it for me',steps:['"BB-8, what does this say?"','Tips back to look up at what you\'re holding.','The AI reads the label, letter or expiry date.','Beeps and nods (or shakes its head). The words appear on the translator.']}
 ];
 $('#beh').innerHTML=B.map(b=>`<article><h3>${b.t}</h3><ol>${b.steps.map(s=>`<li>${s}</li>`).join('')}</ol><button data-b="${b.id}">Play in 3D</button></article>`).join('');
 
+// ---------------- BB-8's voice: same synth as brain/droidspeak.py ----------------
+const hook={follow:null,play:null,gesture:null};
+const EMO={happy:{lo:1100,hi:2700,tempo:1.2,mix:{chirp:4,warble:3,blip:2},end:'up',vol:.8},
+ excited:{lo:1400,hi:3200,tempo:1.6,mix:{chirp:3,blip:3,trill:3,warble:1},end:'up',vol:.9},
+ curious:{lo:700,hi:2200,tempo:1,mix:{chirp:3,warble:2,blip:1},end:'question',vol:.75},
+ sad:{lo:350,hi:1200,tempo:.6,mix:{whistle:4,warble:1},end:'down',vol:.6},
+ scared:{lo:1700,hi:3400,tempo:1.8,mix:{trill:4,blip:3,chirp:1},end:'down',vol:.9},
+ alert:{lo:2000,hi:2500,tempo:1.4,mix:{blip:1},end:'flat',vol:.8},
+ thinking:{lo:900,hi:2500,tempo:1.5,mix:{blip:5,chirp:1},end:'flat',vol:.55},
+ sleepy:{lo:250,hi:900,tempo:.45,mix:{whistle:3,warble:1},end:'down',vol:.45},
+ proud:{lo:1000,hi:2600,tempo:1.1,mix:{warble:3,chirp:2},end:'up',vol:.85},
+ love:{lo:800,hi:1800,tempo:.8,mix:{warble:3,whistle:2},end:'up',vol:.7},
+ yes:{lo:1300,hi:2600,tempo:1.3,mix:{chirp:1},end:'up',vol:.8},
+ no:{lo:450,hi:1100,tempo:1,mix:{whistle:1},end:'down',vol:.8}};
+const AVG={blip:.045,chirp:.1,warble:.2,trill:.15,whistle:.375},DEFS={yes:2,no:2,alert:3,sleepy:2,sad:2,thinking:6},SR=16000;
+const U=(a,b)=>a+Math.random()*(b-a);
+const sylFor=(text,e)=>text?Math.min(10,Math.max(2,2+Math.floor(text.trim().split(/\s+/).length/4))):(DEFS[e]||3);
+function syll(kind,lo,hi,tempo,last){
+  const span=hi-lo,mk=(n,fn)=>Float32Array.from({length:Math.max(2,n|0)},(_,i,)=>fn(i,Math.max(2,n|0)));let f;
+  if(kind==='blip'){const a=lo+span*Math.random();f=mk(SR*U(.03,.06)/tempo,()=>a);}
+  else if(kind==='chirp'){const a=lo+span*Math.random(),b=lo+span*Math.random(),pw=[.5,1,2][Math.random()*3|0];f=mk(SR*U(.06,.14)/tempo,(i,n)=>a+(b-a)*Math.pow(i/(n-1),pw));}
+  else if(kind==='warble'){const base=lo+span*U(.3,.8),dep=U(150,450),r=U(16,32),dr=U(-300,300);f=mk(SR*U(.12,.28)/tempo,(i,n)=>base+dep*Math.sin(2*Math.PI*r*i/SR)+dr*i/(n-1));}
+  else if(kind==='trill'){const a=lo+span*Math.random(),dep=U(250,600),r=U(35,55);f=mk(SR*U(.1,.2)/tempo,i=>a+dep*(Math.sin(2*Math.PI*r*i/SR)>0?1:0));}
+  else{const a=lo+span*U(.5,1),b=lo+span*U(0,.4);f=mk(SR*U(.25,.5)/tempo,(i,n)=>a+(b-a)*Math.pow(i/(n-1),.7));}
+  const n=f.length;
+  if(last==='up'){const s0=f[0],e=Math.max(s0,hi)*1.1;f=f.map((_,i)=>s0+(e-s0)*i/(n-1));}
+  else if(last==='down'){const s0=Math.max(f[0],lo*1.5),e=lo*.8;f=f.map((_,i)=>s0+(e-s0)*i/(n-1));}
+  else if(last==='question')f=mk(SR*.22/tempo,(i,m)=>lo+(hi*1.15-lo)*Math.pow(i/(m-1),2));
+  return f;}
+function phrase(emo,syl){
+  const p=EMO[emo]||EMO.happy,kinds=Object.keys(p.mix),w=Object.values(p.mix),tot=w.reduce((a,b)=>a+b,0);
+  const per=(kinds.reduce((a,k,i)=>a+w[i]/tot*AVG[k],0)+.06)/p.tempo,n=Math.min(syl||DEFS[emo]||3,Math.max(2,Math.floor(3/per)));
+  const parts=[new Float32Array(SR*.02)];
+  for(let s=0;s<n;s++){
+    let r=Math.random()*tot,kind=kinds[0];for(let k=0;k<kinds.length;k++){if((r-=w[k])<0){kind=kinds[k];break;}}
+    const f=syll(kind,p.lo,p.hi,p.tempo,s===n-1&&p.end!=='flat'?p.end:null),loud=p.vol*U(.75,1),out=new Float32Array(f.length);let ph=0;
+    for(let i=0;i<f.length;i++){ph+=2*Math.PI*f[i]/SR;const t=i/f.length,env=Math.max(0,Math.min(1,t/.08,(1-t)/.25));
+      out[i]=.5*loud*env*(Math.sin(ph)+.18*Math.sin(2*ph))/1.18;}
+    parts.push(out,new Float32Array(Math.floor(SR*U(.015,.07)/p.tempo*(Math.random()<.2?3:1))));}
+  const all=new Float32Array(parts.reduce((a,x)=>a+x.length,0));let o=0;parts.forEach(x=>{all.set(x,o);o+=x.length;});return all;}
+let actx=null,cur=null,soundOn=true;
+function droid(emo,syl){if(!soundOn)return;
+  try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();
+    const smp=phrase(emo,syl),buf=actx.createBuffer(1,smp.length,SR);buf.getChannelData(0).set(smp);
+    if(cur)try{cur.stop();}catch(e){}
+    cur=actx.createBufferSource();cur.buffer=buf;const g=actx.createGain();g.gain.value=.7;cur.connect(g);g.connect(actx.destination);cur.start();}catch(e){}}
+function beepText(emo,syl){
+  const S={sad:['bwoo','doo','oooh'],sleepy:['mmm','bwooo','zzz'],no:['bwoo','bwaa'],curious:['bee','doo','wip'],scared:['bip','eek','brrt'],thinking:['bip','boop','dit']}[emo]||['bee','doo','weep','bip','dwee'];
+  const w=Array.from({length:Math.max(1,Math.min(6,syl))},(_,i)=>S[i%S.length]);
+  return w.join('-')+({curious:'?',sad:'...',sleepy:'...',excited:'!!'}[emo]||'!');}
+// what BB-8 "says": beeps (sound + written), what they mean, and a body move in the 3D model
+function speak(el,emo,did,meaning,c,move){const syl=sylFor(meaning,emo);droid(emo,syl);
+  el.innerHTML=`<i style="--c:${c||'#2f7de1'}"></i><span><em class="bp">♪ ${escL(beepText(emo,syl))}</em>${escL(did||'')}`+
+    (meaning?`<small class="tr">Translator: “${escL(meaning)}”</small>`:'')+'</span>';
+  if(move!==false&&hook.gesture)hook.gesture(emo);}
+const VOICE={happy:['Quick bright chirps that end going up. Wiggles side to side.','Hi! Good to see you!','#2f7de1'],
+ excited:['Fast high blips and trills. Bounces back and forth so its head bobs.','I found them!','#2f7de1'],
+ curious:['Chirps that end in a rising "hm?". Tilts its head and leans in.','What\'s that?','#e3a21c'],
+ sad:['Slow, low, falling whistles. Rolls back slowly, as if hanging its head.','I lost you.','#7a4fb0'],
+ scared:['A fast, high flutter. Rolls backwards in a hurry.','Whoa! Too close!','#c8402a'],
+ proud:['Wobbly warbles going up, then a happy spin.','I\'m getting better at following you!','#2f7de1'],
+ love:['Soft, warm warbles. A slow wiggle with its head tilted.','You\'re my best friend.','#e85a8a'],
+ sleepy:['Very slow, quiet and low. Its head droops and the light goes purple.','So tired… good night.','#5a2878'],
+ yes:['Two quick rising chirps. Nods by rocking the ball.','Yes!','#2f7de1'],
+ no:['Two falling "bwoo"s. Shakes its head.','No.','#c8402a']};
+$('#vbtns').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;const v=VOICE[b.dataset.v];speak($('#vsay'),b.dataset.v,v[0],v[1],v[2]);});
+$('#vsound').addEventListener('click',e=>{soundOn=!soundOn;e.currentTarget.setAttribute('aria-pressed',soundOn);e.currentTarget.textContent=soundOn?'Sound on':'Sound off';if(!soundOn&&cur)try{cur.stop();}catch(x){}});
+
 // ---------------- learning demos: same rules as brain/tuner.py and brain/people.py ----------------
-const hook={follow:null,play:null};
 const escL=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const lev=[];                                    // this page's "event log", used by the nightly lessons
 // LEARN-CORE START
@@ -364,7 +449,7 @@ $('#lgo').addEventListener('click',()=>{
     if(out.reset)line+=' Clearly worse than its best: going back to its best settings.';
     out.nudges.forEach(n=>line+=` It ${n.why} → ${NAME[n.p]} ${n.o} → ${n.n}.`);
     if(!out.nudges.length&&!out.reset)line+=' No change needed.';
-    if(out.said)line+=' BB-8: "I think I\'m getting better at following you!"';
+    if(out.said){line+=' BB-8 beeps proudly and spins. Translator: "I think I\'m getting better at following you!"';droid('proud',4);}
     logLine(line);drawChart();stats();
     setTimeout(next,reduceMotion?0:420);})();
 });
@@ -386,7 +471,8 @@ function greet(n){const b=ps.bonds[n]??10;let words,big=false;
   if(b>=70){words=pickOne([`${n}! You're back!`,`Yay, ${n}!`,`I missed you, ${n}!`]);big=true;}
   else if(b>=35)words=pickOne([`Hi ${n}!`,`Hello, ${n}!`]);else words=`Hi ${n}.`;
   interact(n,2);lev.push({k:'greeted',n});return [words,big];}
-function sayF(text,c){$('#fsay').innerHTML=`<i style="--c:${c}"></i><span>${escL(text)}</span>`;}
+const sayF=(emo,did,meaning,c,move)=>speak($('#fsay'),emo,did,meaning,c,move);
+const moodEmo=()=>ps.energy<0.35?'sleepy':ps.happiness>0.75?'excited':ps.happiness>0.55?'happy':ps.happiness>0.4?'curious':'sad';
 function renderF(){
   const m=(l,v,t)=>`<div class="meter"><span>${l}</span><s><i style="width:${Math.round(v)}%"></i></s><span>${t}</span></div>`;
   $('#friends').innerHTML=Object.entries(ps.bonds).sort((a,b)=>b[1]-a[1]).map(([n,b])=>m(escL(n),b,level(n))).join('')+
@@ -395,22 +481,22 @@ const BLUE='#2f7de1',PURPLE='#5a2878',LONELY='#7a4fb0';
 $('#fbtns').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;
   const f=b.dataset.f;
   if(f==='home'||f==='maria'){const n=f==='home'?'Alex':'Maria',lv=level(n),[w,big]=greet(n);
-    sayF(`${big?'Happy chirp, spins around. ':'Happy chirp, little wiggle. '}"${w}"  (${n} is its ${lv})`,BLUE);hook.play&&hook.play('cute');}
+    sayF(big?'excited':'happy',`${big?'Spins around.':'Little wiggle.'} (${n} is its ${lv}.)`,w,BLUE,false);hook.play&&hook.play('cute');}
   else if(f==='play'){interact('Alex',6);cheer(0.1);ps.energy=Math.max(0.05,ps.energy-0.1);lev.push({k:'played',n:'Alex'});
-    sayF(`Follows you around, then a happy spin. Friendship with Alex +6. ${feeling()}`,BLUE);hook.play&&hook.play('cute');}
+    sayF('excited','Follows you around, then a happy spin. Friendship with Alex +6.',feeling(),BLUE,false);hook.play&&hook.play('cute');}
   else if(f==='ignore'){ps.happiness+= (0.5-ps.happiness);cheer(-0.05);ps.energy=Math.min(1,ps.energy+0.3);
     for(const n in ps.bonds)ps.bonds[n]=Math.max(10,ps.bonds[n]-1);lev.push({k:'alone'});
-    sayF(`No one around for hours: it dozes off with a slow chirp. Friendships fade a little. ${feeling()}`,ps.happiness<0.4?LONELY:PURPLE);}
-  else if(f==='sleep'){ps.energy=1;lev.push({k:'slept'});sayF(`Sleeps on its charger. Next morning: ${feeling()}`,PURPLE);}
-  else if(f==='sam'){if(ps.bonds.Sam){sayF('"I already know you, Sam!" Re-introducing just adds more photos of the face.',BLUE);}
-    else{interact('Sam',10);lev.push({k:'met',n:'Sam'});sayF('"Nice to meet you, Sam! Look at my eye for a moment." Takes 5 photos. "Got it. I\'ll remember you, Sam."',BLUE);}}
+    sayF('sleepy','No one around for hours: it dozes off. Friendships fade a little.',feeling(),ps.happiness<0.4?LONELY:PURPLE);}
+  else if(f==='sleep'){ps.energy=1;lev.push({k:'slept'});sayF(moodEmo(),'Sleeps on its charger. Next morning:',feeling(),PURPLE);}
+  else if(f==='sam'){if(ps.bonds.Sam){sayF('yes','It already knows Sam. Re-introducing just adds more photos of the face.','I already know you, Sam!',BLUE);}
+    else{interact('Sam',10);lev.push({k:'met',n:'Sam'});sayF('curious','Head tilt, takes 5 photos of the face, then excited beeps.','Nice to meet you, Sam! I\'ll remember you.',BLUE);}}
   renderF();});
 renderF();
 
 // ---- memory (memory.py) ----
 const items=[],SPOTS=['on the couch','on the couch','on the kitchen counter','on the couch','by the front door'];
 let lessons=[],diary='',finds=0;
-function sayM(text,c){$('#msay').innerHTML=`<i style="--c:${c||BLUE}"></i><span>${escL(text)}</span>`;}
+const sayM=(emo,did,meaning,c,move)=>speak($('#msay'),emo,did,meaning,c||BLUE,move);
 function renderM(){
   const counts={};items.forEach(s=>counts[s]=(counts[s]||0)+1);
   $('#mem').innerHTML=`<dt>Things it noticed</dt><dd>${lev.length} events logged on this page</dd>`+
@@ -419,11 +505,11 @@ function renderM(){
     (diary?`<dt>Diary</dt><dd>${escL(diary)}</dd>`:'');}
 $('#mfind').addEventListener('click',()=>{
   const where=SPOTS[finds%SPOTS.length],hints=[...new Set(items.slice().reverse())];finds++;
-  const first=hints.length?`"Last time your keys were ${hints[0]}. Let me look." It checks there first. `:'"Looking for your keys." It spins and takes 8 photos. ';
-  sayM(first+`"Your keys are ${where}!"`+(hints.length&&hints[0]===where?' Found them right away.':''));
+  const did=(hints.length?'A knowing nod: it checks the last spot first. ':'It spins and takes 8 photos. ')+(hints.length&&hints[0]===where?'Found them right away! ':'')+'Rolls closer and bounces.';
+  sayM('excited',did,(hints.length?`Last time they were ${hints[0]}. `:'')+`Your keys are ${where}!`,BLUE,false);
   items.push(where);if(items.length>5)items.shift();lev.push({k:'find',where});cheer(0.05);renderF();renderM();hook.play&&hook.play('scan');});
 $('#mnight').addEventListener('click',()=>{
-  if(lev.length<3){sayM('Not much happened yet. Do a few things first, then let it think about the day.');return;}
+  if(lev.length<3){sayM('curious','Not much happened yet. Do a few things first, then let it think about the day.');return;}
   const counts={};items.forEach(s=>counts[s]=(counts[s]||0)+1);const top=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];
   const out=[];
   if(top)out.push(`Your keys are usually ${top[0]} (${top[1]} of ${items.length} times). Check there first.`);
@@ -435,9 +521,9 @@ $('#mnight').addEventListener('click',()=>{
   lessons=[...new Set([...out,...lessons])].slice(0,10);
   diary=`Today I ${[top&&'found your keys '+top[0],fav&&'played with '+fav[0],t&&'got better at following'].filter(Boolean).join(', ')||'watched the room'}. Beep boop, good day!`;
   lev.push({k:'reflected'});
-  sayM('Sleepy chirp. It reads back the day and writes a few lessons and a diary entry. In the real robot Claude writes these from the day\'s log; here they come from what you did on this page.',PURPLE);renderM();});
+  sayM('sleepy','It goes over the day and writes a few lessons and a diary entry. In the real robot Claude writes these from the day\'s log; here they come from what you did on this page.',null,PURPLE);renderM();});
 $('#mforget').addEventListener('click',()=>{items.length=0;lessons=[];diary='';finds=0;lev.length=0;
-  sayM('Memory folder deleted. It remembers nothing. (On the real robot: delete brain/bb8_memory/.)',BLUE);renderM();});
+  sayM('sad','Memory folder deleted. It remembers nothing. (On the real robot: delete brain/bb8_memory/.)',null,BLUE);renderM();});
 renderM();
 }
 
@@ -620,9 +706,10 @@ renderer.domElement.addEventListener('pointerup',e=>{
 // behaviors
 const capT={follow:['Camera sees you. Person found in the frame.','You\'re right of center: turning toward you.','You\'re far away: rolling closer.','About 1 m away: stopping. Chirp!'],
  cute:['Spots you: happy chirp!','Wiggle wiggle.','Little nod and a head tilt.','Mood light goes happy blue.'],
- scan:['"BB-8, find my keys." Thinking chirp.','Spinning: photo 3 of 8…','The AI checks all 8 photos.','Found them! Rolling closer: "Your keys are on the couch."'],
- read:['"BB-8, what does this say?"','Tilting back to look up at the label.','The AI reads the label…','Speaking the answer out loud.']};
-const DUR={follow:Infinity,cute:7,scan:10,read:6};
+ scan:['"BB-8, find my keys." Thinking chirp.','Spinning: photo 3 of 8…','The AI checks all 8 photos.','Found them! Rolls closer and bounces: bee-doo-weep!! Translator: "On the couch."'],
+ read:['"BB-8, what does this say?"','Tilting back to look up at the label.','The AI reads the label…','Happy beeps and a nod. Translator: "Best before March 3."'],
+ gest:['','','','']};
+const DUR={follow:Infinity,cute:7,scan:10,read:6,gest:2.6};
 const fBtn=document.querySelector('[data-b=follow]');
 function recenter(){const d=V(0,7.5,0).sub(ctl.target);ctl.target.add(d);cam.position.add(d);}
 function followStop(){eyeBox.hidden=true;fBtn.textContent='Play in 3D';person.visible=false;if(mode==='follow'){mode='idle';cap.textContent='Stopped. Play another behavior, or click a part.';}}
@@ -631,6 +718,11 @@ $('#beh').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!
   play(b.dataset.b,mode);});
 hook.follow=(P,label)=>{FM.TURN=P.TURN;FM.GAIN=P.GAIN;FM.label=label;play('follow','idle');};
 hook.play=m=>{if(mode!=='follow')play(m,mode,true);};
+let gest='happy';
+const GCAP={happy:'Happy: wiggle wiggle.',excited:'Excited: bouncing back and forth.',curious:'Curious: the head tilt.',sad:'Sad: rolls back slowly, head down.',
+ scared:'Scared: backs away fast.',proud:'Proud: a happy spin.',love:'Love: a slow wiggle, head tilted.',sleepy:'Sleepy: head droops.',yes:'Yes: nods by rocking the ball.',no:'No: shakes its head.',
+ thinking:'Thinking…',alert:'Alert!'};
+hook.gesture=e=>{if(mode==='follow')return;gest=e;capT.gest=Array(4).fill(GCAP[e]||'');play('gest',mode,true);};
 function play(m,was,stay){
   followStop();recenter();
   if(m==='follow'&&was==='follow')return;
@@ -768,6 +860,16 @@ function tick(){
       else{robot.rotation.y+=(Math.PI*0.75-robot.rotation.y)*Math.min(1,dt*3);
         if(mt>8.2){const s=Math.min(dt*2,Math.max(0,3-Math.hypot(robot.position.x,robot.position.z)));robot.position.x+=Math.sin(robot.rotation.y)*s;robot.position.z+=Math.cos(robot.rotation.y)*s;shellG.rotation.x+=s/R;}
         coneOp=0.12;}
+    }else if(mode==='gest'){
+      const k=Math.max(0,1-mt/DUR.gest),g=gest,moveZ=z=>{shellG.rotation.x+=(z-robot.position.z)/R;robot.position.z=z;};
+      if(g==='happy'||g==='love'){robot.rotation.y=Math.sin(mt*(g==='love'?6:13))*0.32*k;head.rotation.z=(g==='love'?0.22:Math.sin(mt*5)*0.1)*Math.min(1,mt*3);}
+      else if(g==='excited'){moveZ(Math.sin(mt*14)*0.45*k);head.rotation.x=-Math.sin(mt*14)*0.14*k;}
+      else if(g==='curious'){const e=Math.min(1,mt/0.5)*Math.min(1,k*3);head.rotation.z=0.3*e;robot.rotation.y=0.25*Math.min(1,mt/0.5);moveZ(Math.min(mt,0.4)*0.6);}
+      else if(g==='sad'||g==='sleepy'){head.rotation.x=0.3*Math.min(1,mt/1.2);if(g==='sad')moveZ(-Math.min(mt,1.2)*0.6);else head.rotation.z=Math.sin(mt*1.5)*0.1;}
+      else if(g==='scared'){moveZ(-1.6*Math.min(1,mt/0.35));head.rotation.y=Math.sin(mt*45)*0.07*k;head.rotation.x=-0.15*k;}
+      else if(g==='proud'){robot.rotation.y=Math.pow(Math.min(1,mt/1.4),0.7)*Math.PI*2;}
+      else if(g==='yes'){const on=mt<1.4?1:0;head.rotation.x=Math.max(0,Math.sin(mt*9))*0.25*on;moveZ(Math.max(0,Math.sin(mt*9))*0.15*on);}
+      else if(g==='no'){const on=mt<1.4?1:0;robot.rotation.y=Math.sin(mt*12)*0.4*on;head.rotation.y=Math.sin(mt*12-0.6)*0.15*on;}
     }else if(mode==='read'){
       head.rotation.x=-Math.min(1,mt/1.2)*0.32;coneOp=mt>1&&mt<4.5?0.2:0.05;
     }

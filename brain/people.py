@@ -206,6 +206,13 @@ class Persona:
         en = "full of energy" if e > 0.7 else "a bit tired" if e < 0.35 else "ready to play"
         return f"I'm feeling {mood} and {en}."
 
+    def emotion(self):
+        """The feeling its beeps carry right now."""
+        h, e = self.s["happiness"], self.s["energy"]
+        if e < 0.35:
+            return "sleepy"
+        return "excited" if h > 0.75 else "happy" if h > 0.55 else "curious" if h > 0.4 else "sad"
+
     def summary(self):
         bonds = sorted(self.s["bonds"].items(), key=lambda kv: -kv[1])
         people = ", ".join(f"{n} ({self.level(n)})" for n, _ in bonds[:8]) or "no one yet"

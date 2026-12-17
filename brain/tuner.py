@@ -95,7 +95,7 @@ class FollowTuner:
 
     # ---------- after the session ----------
     def end(self):
-        """Returns a short sentence BB-8 can say when it has clearly improved, else None."""
+        """Returns a short sentence for the translator (with proud beeps) when it has clearly improved, else None."""
         if self.t0 is None:
             return None
         dur = time.time() - self.t0

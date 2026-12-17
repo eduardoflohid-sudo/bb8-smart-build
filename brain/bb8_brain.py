@@ -1,11 +1,17 @@
 """
-BB-8 AI brain v3: follow me, cute mode, find my stuff, read it to me, and it LEARNS.
+BB-8 AI brain v4: follow me, cute mode, find my stuff, read it for me, and it LEARNS.
+
+Like the real BB-8, it never talks. It understands you, and answers with droid beeps
+(droidspeak.py) and body language: nods, head shakes, wiggles, backing away, spins.
+When words are really needed (where your keys are, what a label says), they appear on the
+translator page (translator.py), like subtitles in the films.
 
 Runs on your Mac (or a Raspberry Pi 5). It:
   - listens through BB-8's head mic all the time (Whisper, offline),
   - watches through the head camera, spots people (YOLO) and knows faces (OpenCV), offline,
   - follows you at about 1 m, or idles with a personality and moods,
-  - asks Claude about photos for "find my ..." and "what does this say?",
+  - asks Claude about photos for "find my ..." and "what does this say?"
+    (answers come back as an emotion + gesture + a translation for the translator page),
   - drives the stock Sphero BB-8 ball over Bluetooth (spherov2),
   - remembers what happens (memory.py), tunes its own following (tuner.py),
     and makes friends (people.py). Everything it learns is in bb8_memory/.
@@ -16,18 +22,19 @@ Voice commands (start with "BB-8, ..."):
   be cute / let's play          -> cute mode on (default) + a happy spin
   calm down / be quiet          -> cute mode off (no random moves or chirps)
   go to sleep / wake up         -> sleepy mode on / off
-  find my <thing>               -> spin, look, roll toward it, say where (remembers spots)
+  find my <thing>               -> spin, look, roll toward it and beep (remembers spots)
   this is <name> / my name is <name>  -> learn the face in front of it
   forget <name>                 -> delete that person's face and friendship
-  who am i / who is this        -> say who it sees
-  how was your day / what do you remember / what have you learned -> memory talk
-  how are you                   -> its mood
+  who am i / who is this        -> happy beeps if it knows you (names on the translator)
+  how was your day / what do you remember / what have you learned -> memory (on the translator)
+  how are you                   -> its mood, in beeps and moves
   goodbye / shut down           -> stop and quit the program
-  anything else                 -> it takes a photo and answers your question
+  anything else                 -> takes a photo; beeps + gestures, words on the translator
 
 Setup:  pip install spherov2 bleak anthropic faster-whisper requests ultralytics opencv-python numpy
 Auth:   ant auth login   # or set ANTHROPIC_API_KEY
-Run:    python bb8_brain.py
+Run:    python bb8_brain.py          then open http://localhost:8088 (the translator)
+Sounds: python droidspeak.py         (hear every emotion on your Mac)
 Tune:   python bb8_brain.py --calibrate   (stand 1 m in front of BB-8)
 
 Needs head firmware v2 (always-on mic, /audio endpoint).
@@ -37,8 +44,8 @@ import base64
 import json
 import os
 import queue
+import random
 import re
-import subprocess
 import sys
 import tempfile
 import threading
@@ -49,8 +56,10 @@ import cv2
 import numpy as np
 import requests
 
+import droidspeak
 from memory import Memory
 from people import FaceID, Persona
+from translator import Translator
 from tuner import FollowTuner
 
 # ---------------- EDIT THESE ----------------
@@ -59,6 +68,9 @@ WHISPER_MODEL = "base.en"       # "small.en" hears better but is slower
 LISTEN_SECONDS = 3
 CAM_ROTATE_180 = False          # True if photos come out upside down
 CAM_HFOV_DEG = 66               # camera's horizontal field of view (OV2640 stock lens)
+SUBTITLES = True                # translator page on/off (False = beeps and moves only)
+TRANSLATOR_HOST = "127.0.0.1"   # "0.0.0.0" to read it on your phone (anyone on your Wi-Fi can)
+TRANSLATOR_PORT = 8088
 MEMORY_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bb8_memory")
 
 # Follow-me STARTING settings. BB-8 tunes these itself over time (see tuner.py);
@@ -122,27 +134,23 @@ class Head:
         except requests.RequestException:
             pass
 
-    def say(self, text: str):
-        print(f"BB-8 says: {text}")
-        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
-            path = f.name
+    def droid(self, emotion="happy", syllables=None):
+        """Play a fresh droid phrase (made on this computer) through the head speaker."""
         try:
-            if sys.platform == "darwin":
-                subprocess.run(["say", "-o", path, "--data-format=LEI16@16000", text], check=True)
-            else:  # Raspberry Pi / Linux: sudo apt install espeak-ng sox
-                subprocess.run(["espeak-ng", "-w", path + ".raw.wav", text], check=True)
-                subprocess.run(["sox", path + ".raw.wav", "-r", "16000", "-c", "1", "-b", "16", path], check=True)
-                os.unlink(path + ".raw.wav")
-            for _ in range(20):                      # wait if it's still saying something else
-                with open(path, "rb") as audio:
-                    r = requests.post(f"{HEAD}/play", files={"file": ("say.wav", audio, "audio/wav")}, timeout=15)
+            wav = droidspeak.phrase(emotion, syllables)
+            for _ in range(10):                     # wait if it's still beeping something else
+                r = requests.post(f"{HEAD}/play", files={"file": ("bb8.wav", wav, "audio/wav")}, timeout=5)
                 if r.status_code != 409:
-                    break
-                time.sleep(0.5)
+                    return
+                time.sleep(0.3)
         except Exception as e:
-            print(f"(could not speak: {e})")
-        finally:
-            os.unlink(path)
+            print(f"(droid sound failed: {e})")
+        self.beep(BEEP_FALLBACK.get(emotion, "happy"))   # the head's built-in beeps still work
+
+
+BEEP_FALLBACK = {"excited": "happy", "proud": "happy", "love": "happy", "yes": "happy", "scared": "alert",
+                 "no": "sad", "sad": "sad", "sleepy": "sleepy", "curious": "curious", "thinking": "thinking",
+                 "alert": "alert", "happy": "happy"}
 
 
 # ================= eyes: people detector =================
@@ -209,16 +217,25 @@ def voice_loop(head: Head, commands: queue.Queue, stop: threading.Event):
 # ================= AI (Claude) =================
 client = anthropic.Anthropic()
 
+EMOTION_NAMES = ["happy", "excited", "curious", "sad", "scared", "proud", "love", "thinking"]
+GESTURES = ["none", "yes", "no", "shrug"]
 FIND_SCHEMA = {"type": "object", "additionalProperties": False,
-               "required": ["found", "photo_index", "where_short", "spoken_answer"],
+               "required": ["found", "photo_index", "where_short", "translation"],
                "properties": {"found": {"type": "boolean"}, "photo_index": {"type": "integer"},
-                              "where_short": {"type": "string"}, "spoken_answer": {"type": "string"}}}
-LOOK_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["spoken_answer"],
-               "properties": {"spoken_answer": {"type": "string"}}}
+                              "where_short": {"type": "string"}, "translation": {"type": "string"}}}
+LOOK_SCHEMA = {"type": "object", "additionalProperties": False,
+               "required": ["emotion", "gesture", "translation"],
+               "properties": {"emotion": {"type": "string", "enum": EMOTION_NAMES},
+                              "gesture": {"type": "string", "enum": GESTURES},
+                              "translation": {"type": "string"}}}
 
 BASE_SYSTEM = ("You are the brain of a small BB-8 home robot companion. Photos come from a low camera "
-               "in its head, near floor level. Answers are spoken aloud, so keep them short, friendly "
-               "and plain (one or two sentences), in BB-8's warm, playful voice.")
+               "in its head, near floor level. Like BB-8 in the films, it never speaks words: it "
+               "understands English but answers only with droid beeps and body language. You choose "
+               "the feeling its beeps carry and, if any, a gesture (yes = nod, no = head shake, shrug "
+               "= not sure). 'translation' is the subtitle on its owner's translator screen: what the "
+               "beeps mean, short and plain (one or two sentences), in BB-8's brave, loyal, playful "
+               "character. When asked to read something, put the exact text in the translation.")
 
 
 def ask_claude(images, prompt, schema, system=BASE_SYSTEM, memory_context=""):
@@ -261,8 +278,9 @@ def ask_text(system, prompt, schema):
 
 # ================= the robot =================
 class BB8:
-    def __init__(self, api, head: Head, eyes: Eyes, mem: Memory, faces: FaceID):
+    def __init__(self, api, head: Head, eyes: Eyes, mem: Memory, faces: FaceID, translator=None):
         self.api, self.head, self.eyes, self.mem, self.faces = api, head, eyes, mem, faces
+        self.translator = translator or Translator(enabled=False)
         self.persona = Persona(mem.data["persona"], log=mem.log)
         self.tuner = FollowTuner(mem.data["tuning"], FOLLOW_DEFAULTS, log=mem.log)
         self.mode = "idle"                 # idle | follow
@@ -314,6 +332,67 @@ class BB8:
     def resting_mood(self):
         self.mood("happy" if self.persona.s["happiness"] >= 0.4 else "lonely")
 
+    # ---------- BB-8's "voice": beeps + body language + translator ----------
+    def react(self, emotion, text=None, gesture=None, move=True):
+        """Beep with this feeling, show what it means on the translator, and act it out."""
+        syl = droidspeak.syllables_for(text, emotion)
+        self.translator.show(emotion, text, syl)
+        self.head.droid(emotion, syl)
+        if not move:
+            return
+        acts = {"yes": self.nod, "no": self.shake_no, "shrug": self.shrug}
+        if gesture and gesture != "none":
+            acts.get(gesture, lambda: None)()
+        else:
+            {"happy": self.wiggle, "excited": self.bounce, "curious": self.tilt, "sad": self.droop,
+             "scared": self.back_away, "proud": self.happy_spin, "love": self.wiggle,
+             "yes": self.nod, "no": self.shake_no}.get(emotion, lambda: None)()
+
+    def back(self, v, t):
+        """Roll backwards a little (BB-8 keeps facing you)."""
+        try:
+            self.api.set_speed(-int(v))
+        except Exception:
+            return
+        time.sleep(t)
+        self.halt()
+
+    def shake_no(self):
+        base = self.heading
+        for d in (-22, 22, -16, 16, 0):
+            self.turn_to(base + d)
+            time.sleep(0.12)
+
+    def shrug(self):
+        base = self.heading
+        for d, t in ((-12, 0.3), (12, 0.35), (0, 0.2)):
+            self.turn_to(base + d)
+            time.sleep(t)
+
+    def tilt(self):
+        """The curious head tilt: a small slow turn and a tiny lean forward."""
+        self.turn_to(self.heading + random.choice((-15, 15)))
+        self.speed(25)
+        time.sleep(0.3)
+        self.halt()
+        time.sleep(0.6)
+
+    def bounce(self):
+        """Excited: quick little rocks back and forth, so the head bobs."""
+        for _ in range(2):
+            self.speed(45)
+            time.sleep(0.15)
+            self.back(45, 0.15)
+
+    def droop(self):
+        """Sad: roll back slowly, as if hanging its head."""
+        self.back(25, 0.6)
+        time.sleep(0.4)
+
+    def back_away(self):
+        """Scared or startled: a quick roll backwards."""
+        self.back(70, 0.4)
+
     # ---------- cute moves ----------
     def wiggle(self):
         base = self.heading
@@ -323,7 +402,7 @@ class BB8:
 
     def look_around(self):
         base = self.heading
-        self.head.beep("curious")
+        self.head.droid("curious")
         for d, t in ((-35, 0.7), (35, 0.9), (0, 0.5)):
             self.turn_to(base + d)
             time.sleep(t)
@@ -335,7 +414,7 @@ class BB8:
         time.sleep(0.4)
 
     def happy_spin(self):
-        self.head.beep("happy")
+        self.head.droid("excited")
         base = self.heading
         for k in range(1, 5):
             self.turn_to(base + 90 * k)
@@ -344,10 +423,8 @@ class BB8:
     def greet(self, name=None):
         chirp, words, big = self.persona.greeting(name)
         self.mood("happy")
-        self.head.beep(chirp)
+        self.react("excited" if big else chirp, words, move=False)
         self.happy_spin() if big else self.wiggle()
-        if words:
-            self.head.say(words)
         self.persona.interact(name, 2)
         self.mem.log("greeted", name=name or "someone")
 
@@ -355,14 +432,13 @@ class BB8:
         self.halt()
         self.sleepy = True
         self.mood("sleepy")
-        self.head.beep("sleepy")
+        self.react("sleepy", move=False)
         self.mem.log("fell_asleep")
 
     def wake_up(self):
         self.sleepy = False
         self.resting_mood()
-        self.head.beep("curious")
-        self.nod()
+        self.react("curious", gesture="yes")
         self.mem.log("woke_up")
 
     # ---------- who's there ----------
@@ -431,23 +507,26 @@ class BB8:
         self.last_face_check = time.time()
         self.tuner.start()
         self.mood("follow")
-        self.head.beep("happy")
+        self.react("happy", f"Following you, {self.target_name}!" if self.target_name else "Following you!",
+                   gesture="yes")
         if self.target_name:
-            self.head.say(f"Following you, {self.target_name}!")
             self.persona.interact(self.target_name, 5)
         self.mem.log("follow_start", name=self.target_name or "someone")
 
     def stop_follow(self, sad=False):
-        if self.mode == "follow":
+        said = None
+        was_following = self.mode == "follow"
+        if was_following:
             said = self.tuner.end()
             self.mem.log("follow_stop", name=self.target_name or "someone", gave_up=sad)
             self.mem.save()
-            if said:
-                self.head.say(said)
         self.mode = "idle"
         self.halt()
         self.resting_mood()
-        self.head.beep("sad" if sad else "alert")
+        if was_following and not sad:
+            self.react("yes", move=False)              # "okay!" (a sad stop already beeped)
+        if said:
+            self.react("proud", said)
 
     def pick_target(self, people, img):
         """Which person box is the one we're following?"""
@@ -486,7 +565,7 @@ class BB8:
             if self.searching:
                 self.searching = False
                 self.mood("follow")
-                self.head.beep("happy")
+                self.react("excited", "There you are!", move=False)
             # steer: turn part of the way toward you (rate-limited so it doesn't overshoot)
             if abs(x) > DEADBAND and now - self.last_turn > 0.25:
                 self.turn_to(self.heading + P["TURN_GAIN"] * x * CAM_HFOV_DEG / 2)
@@ -511,14 +590,14 @@ class BB8:
                              last_x=round(self.track[0], 2) if self.track else None)
         if lost > LOST_GIVEUP_S:
             print("Lost the person, giving up.")
-            self.head.say("I lost you.")
+            self.react("sad", "I lost you.")
             self.persona.cheer(-0.05)
             self.stop_follow(sad=True)
         elif lost > LOST_SEARCH_S and now > self.next_search:
             if not self.searching:
                 self.searching = True
                 self.mood("search")
-                self.head.beep("curious")
+                self.react("curious", "Where did you go?", move=False)
             self.turn_to(self.heading + 40)  # look around in 40° steps
             self.next_search = now + 1.2
 
@@ -529,13 +608,12 @@ class BB8:
     def find_item(self, item):
         self.halt()
         self.mood("think")
-        self.head.beep("thinking")
         hints = self.mem.item_hints(item)
         if hints:
-            self.head.say(f"Last time your {item} were {hints[0]}. Let me look." if item.endswith("s")
-                          else f"Last time your {item} was {hints[0]}. Let me look.")
+            self.react("curious", f"Last time your {item} were {hints[0]}. Let me look." if item.endswith("s")
+                       else f"Last time your {item} was {hints[0]}. Let me look.", gesture="yes")
         else:
-            self.head.say(f"Looking for your {item}.")
+            self.react("curious", f"Looking for your {item}.", gesture="yes")
         start, step, shots = self.heading, 360 // SCAN_STEPS, []
         for i in range(SCAN_STEPS):
             self.turn_to(start + i * step)
@@ -548,33 +626,35 @@ class BB8:
             f"These {SCAN_STEPS} photos were taken while turning in a full circle, {step} degrees apart. "
             f"Which photo shows the user's {item}?{hint_text} If several, choose the clearest. If it isn't "
             "visible, set found=false and photo_index=-1. where_short: 2-6 words naming the spot, like "
-            "'on the couch' or 'under the desk' (empty if not found). In spoken_answer, say where it is "
-            "using nearby things.",
+            "'on the couch' or 'under the desk' (empty if not found). In translation, say where it is "
+            "using nearby things (or that you couldn't spot it).",
             FIND_SCHEMA, memory_context=self.memory_context())
         found = bool(result and result["found"] and 0 <= result["photo_index"] < SCAN_STEPS)
         self.mem.log("find", item=item, found=found, where=result["where_short"] if found else "")
         if found:
             if result["where_short"].strip():
                 self.mem.remember_item(item, result["where_short"].strip())
-            self.turn_to(start + result["photo_index"] * step)
+            self.turn_to(start + result["photo_index"] * step)   # face it, roll toward it: "there!"
             time.sleep(0.5)
             self.speed(60)
             time.sleep(1.2)
             self.halt()
             self.mood("happy")
-            self.head.beep("happy")
-            self.head.say(result["spoken_answer"])
+            self.react("excited", result["translation"], move=False)
+            self.bounce()
             self.persona.cheer(0.05)
         else:
             self.turn_to(start)
-            self.head.beep("sad")
-            self.head.say(result["spoken_answer"] if result else "Sorry, my brain isn't answering right now.")
+            if result:
+                self.react("sad", result["translation"], gesture="no")
+            else:
+                self.react("sad", "My brain isn't answering right now.", gesture="shrug")
             self.resting_mood()
 
     def look_and_answer(self, question):
         self.halt()
         self.mood("think")
-        self.head.beep("thinking")
+        self.react("thinking", move=False)
         result = ask_claude(
             [self.head.photo("vga")],
             f"The user asked: \"{question}\". They may be holding something up to the camera (a label, "
@@ -583,7 +663,7 @@ class BB8:
             "suggest checking with a pharmacist if unsure.",
             LOOK_SCHEMA, memory_context=self.memory_context())
         self.mem.log("question", text=question[:80])
-        self.head.say(result["spoken_answer"] if result else "Sorry, I couldn't see that clearly.")
+        self.answer(result, "I couldn't see that clearly.")
         self.resting_mood()
 
     def memory_talk(self, question):
@@ -594,15 +674,20 @@ class BB8:
             BASE_SYSTEM + "\n\nYour memory:\n" + self.memory_context(),
             f"The user asked: \"{question}\".\nWhat happened today:\n{today or '(nothing logged yet)'}\n\n"
             f"How your following is improving: {self.tuner.summary()}\n\n"
-            "Answer from your memory, like a friendly little robot telling about its day.",
+            "Answer from your memory, like a friendly little droid beeping about its day.",
             LOOK_SCHEMA)
-        self.head.say(result["spoken_answer"] if result else "Hmm, my memory is a bit fuzzy right now.")
+        self.answer(result, "My memory is a bit fuzzy right now.")
         self.resting_mood()
+
+    def answer(self, result, fallback):
+        if result:
+            self.react(result["emotion"], result["translation"], gesture=result["gesture"])
+        else:
+            self.react("sad", fallback, gesture="shrug")
 
     def enroll(self, name):
         self.halt()
-        self.head.beep("curious")
-        self.head.say(f"Nice to meet you, {name}! Look at my eye for a moment.")
+        self.react("curious", f"Nice to meet you, {name}! Look at my eye for a moment.")
         imgs = []
         for _ in range(5):
             time.sleep(0.6)
@@ -615,28 +700,32 @@ class BB8:
             self.persona.arrived(name)
             self.mem.log("met", name=name)
             self.mem.save()
-            self.head.beep("happy")
-            self.head.say(f"Got it. I'll remember you, {name}.")
+            self.react("excited", f"Got it. I'll remember you, {name}.")
         else:
-            self.head.beep("sad")
-            self.head.say("I couldn't see one face clearly. Come a little closer and try again.")
+            self.react("sad", "I couldn't see one face clearly. Come a little closer and try again.",
+                       gesture="no")
 
     def forget(self, name):
         gone = self.faces.forget(name)
         self.persona.forget(name)
         self.mem.log("forgot", name=name)
         self.mem.save()
-        self.head.say(f"Okay, I forgot {name}." if gone else f"I don't know anyone called {name}.")
+        if gone:
+            self.react("sad", f"Okay, I forgot {name}.", gesture="yes")
+        else:
+            self.react("curious", f"I don't know anyone called {name}.", gesture="no")
 
     def who(self):
         faces, _ = self.who_is_here()
         names = [f["name"] for f in faces if f["name"]]
         if names:
-            self.head.say(" and ".join(f"{n}, my {self.persona.level(n)}" for n in names) + "!")
+            best = max(self.persona.bond(n) for n in names)
+            self.react("love" if best >= 70 else "happy",
+                       " and ".join(f"{n}, my {self.persona.level(n)}" for n in names) + "!")
         elif faces:
-            self.head.say("I don't know you yet. Say: BB-8, this is, and then your name.")
+            self.react("curious", "I don't know you yet. Say: BB-8, this is, and then your name.", gesture="no")
         else:
-            self.head.say("I can't see anyone's face right now.")
+            self.react("curious", "I can't see anyone's face right now.", gesture="shrug")
 
     # ---------- commands ----------
     def handle(self, command):
@@ -646,8 +735,8 @@ class BB8:
         self.mem.log("command", text=cmd[:60])
         if re.search(r"\b(goodbye|shut down|power off)\b", cmd):
             self.stop_follow()
-            self.head.beep("sad")
-            self.head.say("Bye bye.")
+            self.react("sleepy", "Bye bye.", move=False)
+            time.sleep(1.5)                              # let the beeps finish
             raise KeyboardInterrupt
         if m := re.search(r"\b(?:this is|my name is|remember me as)\s+([a-z][a-z'-]{1,20})", cmd):
             self.enroll(m.group(1).capitalize())
@@ -658,7 +747,7 @@ class BB8:
         elif re.search(r"\b(how was your day|what do you remember|what have you learned|do you remember)\b", cmd):
             self.memory_talk(command)
         elif re.search(r"\bhow are you\b", cmd):
-            self.head.say(self.persona.feeling())
+            self.react(self.persona.emotion(), self.persona.feeling())
         elif re.search(r"\b(follow|come with|come along)\b", cmd):
             self.start_follow()
         elif re.search(r"\b(stop|stay|wait|halt|freeze)\b", cmd):
@@ -674,7 +763,7 @@ class BB8:
             self.happy_spin()
         elif re.search(r"\b(calm down|be quiet|quiet|settle down)\b", cmd):
             self.cute = False
-            self.head.beep("sad")
+            self.react("sad", "Okay. I'll be calm.", move=False)
         elif m := re.search(r"\b(?:find|where(?:'s| is| are)|look for)\s+(?:my|the)?\s*(.+)", cmd):
             was = self.mode
             if was == "follow":
@@ -697,7 +786,7 @@ class BB8:
 
     def run(self, commands: queue.Queue):
         self.resting_mood()
-        self.head.beep("happy")
+        self.react("excited", "Hi! I'm awake.", move=False)
         print("Ready! Try: 'BB-8, this is <your name>', 'BB-8, follow me', 'BB-8, find my keys'.")
         while True:
             try:
@@ -729,13 +818,14 @@ def main():
 
     mem = Memory(MEMORY_DIR)
     head, eyes, faces = Head(), Eyes(), FaceID(MEMORY_DIR)
+    translator = Translator(TRANSLATOR_HOST, TRANSLATOR_PORT, enabled=SUBTITLES)
     commands, stop = queue.Queue(), threading.Event()
     threading.Thread(target=voice_loop, args=(head, commands, stop), daemon=True).start()
 
     print("Searching for BB-8 over Bluetooth (take it off the charger, give it a shake)...")
     toy = scanner.find_BB8()
     with SpheroEduAPI(toy) as api:
-        bot = BB8(api, head, eyes, mem, faces)
+        bot = BB8(api, head, eyes, mem, faces, translator)
         mem.log("started")
         try:
             bot.run(commands)

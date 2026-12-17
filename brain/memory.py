@@ -146,8 +146,8 @@ class Memory:
             f"Return the full, updated list of at most {MAX_LESSONS} short, specific lessons "
             "(keep good old ones, merge duplicates, drop ones the new events prove wrong). Good lessons "
             "are concrete: where things tend to be, when people are home, what people ask for, where "
-            "following goes wrong. Also write a 2-3 sentence diary entry about the day in BB-8's "
-            "cheerful voice.",
+            "following goes wrong. Also write a 2-3 sentence diary entry about the day, as BB-8's "
+            "beeps would translate: cheerful, brave and loyal.",
             REFLECT_SCHEMA)
         if not result:
             return False
